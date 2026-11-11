@@ -33,6 +33,9 @@ if [ -n "$DRY" ]; then
     if [ -n "${HM_COURSE_BEACON_SECRET:-}" ]; then hm_sig="с подписью"; else hm_sig="БЕЗ подписи"; fi
     echo "  [dry-run] WOULD: включить маяк завершения ($hm_sig) -> $HM_COURSE_BEACON_URL"
   fi
+  if [[ "${HM_TELEMETRY_UID:-}" =~ ^[1-9][0-9]{0,19}$ ]]; then
+    echo "  [dry-run] WOULD: записать Telegram uid ($HM_TELEMETRY_UID) в .course/identity.json"
+  fi
   echo "  [dry-run] WOULD: создать ярлык запуска на рабочем столе"
   exit 0
 fi
@@ -137,6 +140,53 @@ if [ -n "$HM_COURSE_BEACON_URL" ]; then
     else
       echo "Маяк включить не удалось (не критично)."
     fi
+  fi
+fi
+
+# --- привязка курса к Telegram (опционально) ---
+if [[ "${HM_TELEMETRY_UID:-}" =~ ^[1-9][0-9]{0,19}$ ]]; then
+  ID_JSON="$COURSE_DIR/.course/identity.json"
+  if [ ! -L "$ID_JSON" ] && [ ! -L "$COURSE_DIR/.course" ]; then
+    # JSON::PP и File::Temp входят в системный Perl. Никаких CLT-зависимостей.
+    # Ошибочный JSON, отказ и существующий uid не затираем; запись — rename рядом.
+    if ! HM_UID_VAL="$HM_TELEMETRY_UID" /usr/bin/perl -MJSON::PP -MFile::Temp=tempfile -e '
+      use strict; use warnings;
+      my ($p, $dir) = @ARGV;
+      my $uid = $ENV{HM_UID_VAL};
+      die "uid outside int64\n" if length($uid) > 19 || (length($uid) == 19 && $uid gt "9223372036854775807");
+      die "identity is a symlink\n" if -l $p || -l $dir;
+      my $json = JSON::PP->new->utf8->canonical;
+      my $identity = {};
+      if (-e $p) {
+        die "identity is not a file\n" unless -f $p;
+        open(my $in, "<:raw", $p) or die "read identity: $!\n";
+        local $/; my $text = <$in>; close($in) or die "close identity: $!\n";
+        $identity = $json->decode($text);
+        die "identity is not an object\n" unless ref($identity) eq "HASH";
+      }
+      if (JSON::PP::is_bool($identity->{declined}) && $identity->{declined}) {
+        print "Привязка курса к Telegram пропущена: ученик выбрал анонимность.\n";
+        exit 0;
+      }
+      exit 0 if $identity->{telegram_id};
+      $identity->{telegram_id} = int($ENV{HM_UID_VAL});
+      my $data = $json->encode($identity) . "\n";
+      my ($out, $tmp) = tempfile(".identity-XXXXXXXX", DIR => $dir, UNLINK => 0);
+      my $saved = eval {
+        binmode($out, ":raw") or die "binmode: $!\n";
+        print {$out} $data or die "write identity: $!\n";
+        close($out) or die "close temporary identity: $!\n";
+        die "identity became a symlink\n" if -l $p || -l $dir;
+        rename($tmp, $p) or die "rename identity: $!\n";
+        1;
+      };
+      if (!$saved) { my $err = $@; close($out); unlink($tmp); die $err; }
+      print "Привязка курса к Telegram (uid=$uid) сохранена в .course/identity.json.\n";
+    ' "$ID_JSON" "$COURSE_DIR/.course" 2>/dev/null; then
+      echo "Привязка курса к Telegram не записана (не критично): проверь identity.json и диапазон uid; существующий файл сохранён."
+    fi
+  else
+    echo "Привязка курса к Telegram пропущена: identity.json или .course — ссылка."
   fi
 fi
 

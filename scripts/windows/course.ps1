@@ -50,6 +50,9 @@ if ($DRY) {
         $sigNote = if ($env:HM_COURSE_BEACON_SECRET) { 'с подписью' } else { 'БЕЗ подписи' }
         Write-Host "  [dry-run] WOULD: включить маяк завершения ($sigNote) -> $($env:HM_COURSE_BEACON_URL)"
     }
+    if ($env:HM_TELEMETRY_UID -match '^[1-9]\d{0,19}$') {
+        Write-Host "  [dry-run] WOULD: записать Telegram uid ($($env:HM_TELEMETRY_UID)) в .course\identity.json"
+    }
     Write-Host "  [dry-run] WOULD: создать ярлык на рабочем столе"
     exit 0
 }
@@ -190,6 +193,59 @@ if ($env:HM_COURSE_BEACON_URL) {
                 Write-Host "Маяк завершения включён, но БЕЗ подписи: секрет в сборку не попал — академия отметит сигнал как недоказанный."
             }
         } catch { Write-Host "Маяк включить не удалось (не критично): $($_.Exception.Message)" }
+    }
+}
+
+# --- привязка курса к Telegram (опционально) ---
+# Существующий контакт и отказ принадлежат ученику. Нечитаемый JSON не заменяем.
+if ($env:HM_TELEMETRY_UID -match '^[1-9]\d{0,19}$') {
+    $idJson = Join-Path $courseDir '.course\identity.json'
+    $idPin = $null
+    try {
+        [int64]$telegramUid = 0
+        if (-not [int64]::TryParse($env:HM_TELEMETRY_UID, [ref]$telegramUid)) {
+            throw 'Telegram uid выходит за диапазон int64; identity.json оставлен без изменений'
+        }
+        # Закрепляем и проверяем всю цепочку родителей до чтения/записи под админом.
+        $idPin = Open-HmPinnedDir -Dir (Split-Path -Parent $idJson) -Anchor $courseAnchor
+        if (Test-HmIsReparse $idJson) { throw 'identity.json — ссылка; привязка пропущена' }
+        $existing = [pscustomobject]@{}
+        if (Test-Path -LiteralPath $idJson -PathType Leaf) {
+            $idStream = $null
+            $idReader = $null
+            try {
+                $idStream = [IO.File]::Open($idJson, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+                # Если имя подменили после Test-HmIsReparse, чужие байты не читаем.
+                $actual = Get-HmHandlePath ($idStream.SafeFileHandle.DangerousGetHandle())
+                $expected = [IO.Path]::Combine($idPin.Real, 'identity.json')
+                if (-not [string]::Equals($actual, $expected, [StringComparison]::OrdinalIgnoreCase)) {
+                    throw 'identity.json подменён ссылкой; привязка пропущена'
+                }
+                $idReader = New-Object IO.StreamReader($idStream, (New-Object Text.UTF8Encoding($false, $true)), $true)
+                $identityText = $idReader.ReadToEnd()
+            } finally {
+                if ($idReader) { $idReader.Dispose() }
+                if ($idStream) { $idStream.Dispose() }
+            }
+            # ConvertFrom-Json в PS 5.1 разворачивает массивы: проверяем также исходный JSON.
+            if (-not $identityText.TrimStart().StartsWith('{')) { throw 'identity.json должен содержать JSON-объект' }
+            $existing = ConvertFrom-Json -InputObject $identityText -ErrorAction Stop
+            if ($null -eq $existing -or $existing -isnot [pscustomobject]) { throw 'identity.json должен содержать JSON-объект' }
+        } elseif (Test-Path -LiteralPath $idJson) {
+            throw 'на месте identity.json лежит не файл'
+        }
+        if ($existing.declined -eq $true) {
+            Write-Host 'Привязка курса к Telegram пропущена: ученик выбрал анонимность.'
+        } elseif (-not $existing.telegram_id) {
+            $existing | Add-Member -MemberType NoteProperty -Name telegram_id -Value $telegramUid -Force
+            $identityText = (ConvertTo-Json -InputObject $existing -Depth 100 -Compress) + "`n"
+            Write-HmFileSafe -Path $idJson -Bytes ((New-Object Text.UTF8Encoding($false)).GetBytes($identityText))
+            Write-Host "Привязка курса к Telegram (uid=$($env:HM_TELEMETRY_UID)) сохранена в .course\identity.json."
+        }
+    } catch {
+        Write-Host "Привязка курса к Telegram не записана (не критично): $($_.Exception.Message)"
+    } finally {
+        if ($idPin) { $idPin.Stream.Dispose() }
     }
 }
 

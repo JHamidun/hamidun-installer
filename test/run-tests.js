@@ -35931,8 +35931,12 @@ public static class HmConv {
   const needPs = () => {
     if (!IS_WIN) SKIP('нужен Windows (настоящие junction и пути диска)');
     if (_psOk === null) {
-      const p = spawnSync(PS51, ['-NoProfile', '-Command', '$PSVersionTable.PSVersion.Major'], { encoding: 'utf8', timeout: 60000 });
-      _psOk = !(p.error || p.status !== 0);
+      const sb = mkSandbox('ps-probe');
+      try {
+        const p = spawnSync(PS51, ['-NoProfile', '-NonInteractive', '-Command', '$PSVersionTable.PSVersion.Major'],
+          { cwd: sb.base, env: psSandboxEnv(sb), encoding: 'utf8', timeout: 60000 });
+        _psOk = !(p.error || p.status !== 0) && String(p.stdout).trim() === '5';
+      } finally { sb.cleanup(); }
     }
     if (!_psOk) SKIP('нет Windows PowerShell 5.1');
   };
@@ -35959,22 +35963,37 @@ public static class HmConv {
     USERPROFILE: sb.profile, HOME: sb.profile,
     APPDATA: path.join(sb.profile, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(sb.profile, 'AppData', 'Local'),
     HERMES_HOME: path.join(sb.profile, 'AppData', 'Local', 'hermes'), TEMP: sb.tmp, TMP: sb.tmp,
+    HM_COURSE_TARGET: path.join(sb.profile, 'HamidunCourse'),
   });
   // Первое утверждение каждого теста, который может дотянуться до профиля: все пути профиля песочницы — внутри каталога теста.
-  const assertScratch = (sb) => {
-    const env = scratchEnv(sb);
+  const assertScratch = (sb, env = scratchEnv(sb)) => {
     const baseL = path.resolve(sb.base).toLowerCase() + path.sep;
-    Object.keys(env).forEach((k) => assert(path.resolve(env[k]).toLowerCase().startsWith(baseL), k + ' песочницы внутри каталога теста: ' + env[k]));
+    const keys = Object.keys(scratchEnv(sb));
+    if (Object.keys(env).some((key) => /^hm_t_profile$/i.test(key))) keys.push('HM_T_PROFILE');
+    for (const key of keys) {
+      assert.deepStrictEqual(Object.keys(env).filter((k) => k.toLowerCase() === key.toLowerCase()), [key], key + ': нет алиаса другого регистра');
+      assert(typeof env[key] === 'string' && path.isAbsolute(env[key]) && path.resolve(env[key]).toLowerCase().startsWith(baseL),
+        key + ' песочницы внутри каталога теста: ' + env[key]);
+    }
   };
+  function psSandboxEnv(sb, extra = {}, inherited = process.env) {
+    const isolated = scratchEnv(sb);
+    const keys = new Set(Object.keys(isolated).map((k) => k.toLowerCase()));
+    const env = { ...inherited };
+    for (const key of Object.keys(env)) {
+      if (/^hm_/i.test(key) || keys.has(key.toLowerCase())) delete env[key];
+    }
+    Object.assign(env, isolated, extra);
+    // Проверяем именно то, что получит потомок, ПОСЛЕ overrides; Windows env не различает регистр.
+    assertScratch(sb, env);
+    return env;
+  }
   // PS-скрипт — файлом с BOM и CRLF (кириллица в литералах доходит без перекодировки командной строки).
   function runPs(sb, text, env, o) {
-    assertScratch(sb);
+    const e = psSandboxEnv(sb, env);
     const f = path.join(sb.base, 'run-' + (++sb.n) + '.ps1');
     fs.writeFileSync(f, BOM + '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\r\n$ErrorActionPreference = "Continue"\r\n' + String(text).replace(/\r?\n/g, '\r\n'));
-    const e = Object.assign({}, process.env, scratchEnv(sb), env || {});
-    ['HM_DRY_RUN', 'HM_KEEP_SKILLS', 'HM_ALL_PACK_SKILLS', 'HM_ADDITIVE', 'HM_COURSE_TARGET', 'HM_COURSE_GLOBAL', 'HM_COURSE_BEACON_URL', 'HM_COURSE_BEACON_SECRET'].forEach((k) => { delete e[k]; });
-    Object.assign(e, env || {});
-    const r = spawnSync(PS51, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8', timeout: (o && o.timeout) || 300000, env: e });
+    const r = spawnSync(PS51, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { cwd: sb.base, encoding: 'utf8', timeout: (o && o.timeout) || 300000, env: e });
     return { status: r.status, out: String(r.stdout || ''), err: String(r.stderr || '') };
   }
   const kv = (out) => { const g = {}; lines(out).forEach((l) => { const m = /^(\w+)=(.*)$/.exec(l); if (m) g[m[1]] = m[2].trim(); }); return g; };
@@ -36947,6 +36966,139 @@ try { Expand-Archive -Path $env:HM_T_ZIP -DestinationPath $target -Force -ErrorA
 
 
   // =========================================================================
+  // H07: та же настоящая распаковка и библиотеки, все профильные пути — в TEMP.
+  // =========================================================================
+  ok('H07 маяк: окружение PowerShell проверяется после overrides, чужие HM_* и алиасы профиля не наследуются', () => {
+    const sb = mkSandbox('identity-env');
+    try {
+      const outside = path.dirname(sb.base); // Только строка: никаких операций за пределами песочницы.
+      const inherited = { PATH: 'keep', HM_TELEMETRY_UID: '999', hm_course_global: '1' };
+      for (const key of Object.keys(scratchEnv(sb))) inherited[key.toLowerCase()] = outside;
+      const env = psSandboxEnv(sb, { HM_TELEMETRY_UID: '272540053' }, inherited);
+      assertScratch(sb, env);
+      assert.strictEqual(env.PATH, 'keep');
+      assert.strictEqual(env.HM_TELEMETRY_UID, '272540053');
+      assert(!Object.keys(env).some((key) => /^hm_course_global$/i.test(key)));
+      assert.strictEqual(inherited.HM_TELEMETRY_UID, '999', 'окружение родителя не меняется');
+      for (const key of [...Object.keys(scratchEnv(sb)), 'HM_T_PROFILE']) {
+        assert.throws(() => psSandboxEnv(sb, { [key]: outside }), /внутри каталога теста/, key + ': выход из песочницы запрещён до spawn');
+        assert.throws(() => psSandboxEnv(sb, { [key.toLowerCase()]: outside }), /алиаса другого регистра/, key + ': неоднозначный регистр запрещён');
+      }
+    } finally { sb.cleanup(); }
+  });
+
+  ok('H07 маяк: course.ps1 создаёт integer telegram_id без BOM, сохраняет email и name при обновлении и не заменяет существующий uid', () => {
+    needPs();
+    const sb = mkSandbox('identity');
+    try {
+      assertScratch(sb);
+      mkVendor(sb, courseZip(1));
+      const box = courseBox(sb);
+      const env = { HM_TELEMETRY_UID: '272540053' };
+      const idJson = path.join(courseDirOf(sb), '.course', 'identity.json');
+      const installed = runCourse(sb, box, env);
+      assert.strictEqual(installed.status, 0, installed.out + installed.err);
+      const bytes = fs.readFileSync(idJson);
+      assert.notStrictEqual(bytes.subarray(0, 3).toString('hex'), 'efbbbf', 'JSON без BOM');
+      assert.strictEqual(bytes[bytes.length - 1], 10, 'JSON с завершающим LF');
+      assert.deepStrictEqual(JSON.parse(bytes.toString('utf8')), { telegram_id: 272540053 });
+      assert(/Привязка курса к Telegram.*сохранена/.test(installed.out), 'успех виден в журнале');
+
+      const original = { email: 'Anna@Example.COM', name: 'Анна Тест', certificate: { language: 'ru', label: 'ученица' } };
+      fs.writeFileSync(idJson, JSON.stringify(original));
+      const merged = runCourse(sb, box, env);
+      assert.strictEqual(merged.status, 0, merged.out + merged.err);
+      assert.deepStrictEqual(JSON.parse(fs.readFileSync(idJson, 'utf8')), { ...original, telegram_id: 272540053 });
+
+      const saved = fs.readFileSync(idJson);
+      const repeat = runCourse(sb, box, { HM_TELEMETRY_UID: '987654321' });
+      assert.strictEqual(repeat.status, 0, repeat.out + repeat.err);
+      assert.deepStrictEqual(fs.readFileSync(idJson), saved, 'другой установщик не переатрибутирует ученика');
+      assert.deepStrictEqual(pinsIn(path.dirname(idJson)), [], 'закрепки и временные файлы убраны');
+    } finally { sb.cleanup(); }
+  });
+
+  ok('H07 маяк: course.ps1 уважает declined и сохраняет повреждённый или не-объектный identity.json побайтно', () => {
+    needPs();
+    const sb = mkSandbox('identity-preserve');
+    try {
+      assertScratch(sb);
+      mkVendor(sb, courseZip(1));
+      seedInstalled(sb);
+      const box = courseBox(sb);
+      const idJson = path.join(courseDirOf(sb), '.course', 'identity.json');
+      const fixtures = [
+        '{"declined":true,"telegram_id":272540053,"email":"kept@example.com","name":"Оставить"}\n',
+        '{"declined":true}\n', '{broken', 'null', '[]', '[{"email":"kept@example.com"}]', '"text"',
+      ];
+      for (const raw of fixtures) {
+        fs.writeFileSync(idJson, raw);
+        const result = runCourse(sb, box, { HM_TELEMETRY_UID: '987654321' });
+        assert.strictEqual(result.status, 0, raw + ': ' + result.out + result.err);
+        assert.strictEqual(fs.readFileSync(idJson, 'utf8'), raw, 'не затираем ' + raw);
+        assert(/анонимность|Привязка курса к Telegram не записана/.test(result.out), 'объяснена причина пропуска');
+      }
+    } finally { sb.cleanup(); }
+  });
+
+  ok('H07 маяк: course.ps1 пропускает неверный uid и переполнение int64, dry-run не пишет identity.json', () => {
+    needPs();
+    const sb = mkSandbox('identity-invalid');
+    try {
+      assertScratch(sb);
+      mkVendor(sb, courseZip(1));
+      const box = courseBox(sb);
+      const idJson = path.join(courseDirOf(sb), '.course', 'identity.json');
+      const dry = runCourse(sb, box, { HM_DRY_RUN: '1', HM_TELEMETRY_UID: '272540053' });
+      assert.strictEqual(dry.status, 0, dry.out + dry.err);
+      assert(dry.out.includes('[dry-run] WOULD: записать Telegram uid (272540053)'), 'план привязки показан');
+      assert(!fs.existsSync(courseDirOf(sb)), 'dry-run не распаковывает и не пишет identity');
+      for (const uid of ['', '0', '-1', '0123', 'bad', '123456789012345678901', '9223372036854775808', '99999999999999999999']) {
+        const result = runCourse(sb, box, { HM_TELEMETRY_UID: uid });
+        assert.strictEqual(result.status, 0, uid + ': ' + result.out + result.err);
+        assert(!fs.existsSync(idJson), 'не создаём identity для ' + uid);
+        if (uid === '9223372036854775808' || uid === '99999999999999999999') assert(result.out.includes('int64'), 'переполнение объяснено');
+      }
+      const original = '{"email":"keep@example.com"}\n';
+      fs.writeFileSync(idJson, original);
+      const overflow = runCourse(sb, box, { HM_TELEMETRY_UID: '99999999999999999999' });
+      assert.strictEqual(overflow.status, 0, overflow.out + overflow.err);
+      assert.strictEqual(fs.readFileSync(idJson, 'utf8'), original, 'переполнение не затирает контакт');
+      const limit = runCourse(sb, box, { HM_TELEMETRY_UID: '9223372036854775807' });
+      assert.strictEqual(limit.status, 0, limit.out + limit.err);
+      assert(/"telegram_id":9223372036854775807/.test(fs.readFileSync(idJson, 'utf8')), 'верхняя граница int64 записана точно');
+    } finally { sb.cleanup(); }
+  });
+
+  ok('H07 маяк: course.ps1 пропускает identity.json symlink, включая висячий, и не читает или пишет цель', () => {
+    needPs();
+    const sb = mkSandbox('identity-link');
+    try {
+      assertScratch(sb);
+      if (!canFileSymlink(sb)) SKIP('нет права создавать файловые symlink');
+      mkVendor(sb, courseZip(1));
+      seedInstalled(sb);
+      const box = courseBox(sb);
+      const idJson = path.join(courseDirOf(sb), '.course', 'identity.json');
+      const victim = path.join(sb.victim, 'identity.json');
+      const original = '{"email":"untouched@example.com"}\n';
+      for (const dangling of [false, true]) {
+        if (dangling) fs.unlinkSync(victim); else fs.writeFileSync(victim, original);
+        fs.symlinkSync(victim, idJson, 'file');
+        try {
+          const result = runCourse(sb, box, { HM_TELEMETRY_UID: '272540053' });
+          assert.strictEqual(result.status, 0, result.out + result.err);
+          assert(fs.lstatSync(idJson).isSymbolicLink(), 'ссылка не заменена');
+          assert(/identity.json — ссылка/.test(result.out), 'пропуск ссылки назван');
+          if (dangling) assert(!fs.existsSync(victim), 'цель висячей ссылки не создана');
+          else assert.strictEqual(fs.readFileSync(victim, 'utf8'), original, 'цель не изменена');
+          assert(!result.out.includes('untouched@example.com'), 'контакт цели не попал в журнал');
+        } finally { fs.unlinkSync(idJson); }
+      }
+    } finally { sb.cleanup(); }
+  });
+
+  // =========================================================================
   // 6b. course.ps1: глобальная установка наставника (HM_COURSE_GLOBAL), файлы-ссылки внутри курса, занятый файл, лаунчер
   // =========================================================================
   const OLD_COURSE_GLOBAL = [
@@ -37126,7 +37278,7 @@ try { Expand-Archive -Path $env:HM_T_ZIP -DestinationPath $target -Force -ErrorA
       const dump = '\n' + r.out + r.err;
       assert.strictEqual(r.status, 1, 'отказ: код 1' + dump);
       assert.strictEqual(fs.readFileSync(target, 'utf8'), 'ЧАСТНЫЙ ФАЙЛ', 'файл по ссылке не переписан' + dump);
-      assert(/Не удалось распаковать курс/.test(r.out) && /ссылк/.test(r.out), 'причина названа' + dump);
+      assert(/Курс-симулятор НЕ установлен и не обновлён:/.test(r.out) && /ссылк/.test(r.out) && r.out.includes(path.join(c, 'CLAUDE.md')), 'причина названа' + dump);
       assert(fs.lstatSync(path.join(c, 'CLAUDE.md')).isSymbolicLink(), 'саму ссылку не трогали');
       // как было: Expand-Archive -Force на этой сборке PowerShell 5.1 молча ЗАМЕНЯЕТ ссылку обычным файлом и цель не трогает.
       // Новый код строже (отказ, ничего не пишется): в папке курса файлам-ссылкам взяться неоткуда, кроме подложенных.
@@ -38744,5 +38896,292 @@ function Get-HmTouchupFilesOld {
     const pubD = fs.readFileSync(path.join(ROOT, 'tools', 'publish-dist.py'), 'utf8');
     assert(/vibecoding\/downloads\/Hamidun-Setup-Windows-Lite\.exe/.test(pubD), 'publish-dist.py дублирует Windows Lite в vibecoding/downloads/');
   });
+})();
+
+// ===========================================================================
+// H07: INSTALL_UID → окружение компонента → identity → подписанный POST из ZIP.
+// VM исполняет реальные buildInstallEnv и блок run-component; HTTP только loopback.
+// ===========================================================================
+(function courseIdentityBeaconTests() {
+  const vm = require('vm');
+  const { execFile, spawnSync } = require('child_process');
+  const { promisify } = require('util');
+  const runFile = promisify(execFile);
+  const installEnv = require(path.join(ROOT, 'src', 'install-env.js'));
+  const cutBetween = (source, from, to) => {
+    const start = source.indexOf(from);
+    const end = source.indexOf(to, start + from.length);
+    assert(start >= 0 && end > start, 'границы настоящего кода найдены: ' + from);
+    return source.slice(start, end);
+  };
+
+  ok('H07 маяк: main.js берёт HM_TELEMETRY_UID только из числового INSTALL_UID после очистки macOS env, renderer spoof отвергнут', () => {
+    const source = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+    const build = cutBetween(source, 'const WIN_SYS_ENV_KEYS = [', "const failureExplain = require('./failure-explain.js');");
+    const wire = cutBetween(source, 'const childEnv = buildInstallEnv(rendererEnv);', '// HM_REMOTE_CACHE ставим ТОЛЬКО');
+    const spoof = { HM_TELEMETRY_UID: '333', hm_telemetry_uid: '444', Hm_Telemetry_Uid: '555', HM_SELECTED: 'course' };
+    assert.deepStrictEqual(installEnv.filterRendererEnv(spoof), { HM_SELECTED: 'course' });
+    const valid = ['272540053', 272540053, '1', '99999999999999999999'];
+    const invalid = [undefined, null, '', 0, '0', '-1', '01', 'abc', '1.2', ' 123', '123 ', '123456789012345678901'];
+    for (const platform of ['win32', 'darwin']) {
+      for (const uid of [...valid, ...invalid]) {
+        const inherited = { HOME: '/sandbox', USERPROFILE: 'C:\\sandbox', HM_TELEMETRY_UID: '111', hm_telemetry_uid: '222', HM_REMOTE_CACHE: '/untrusted', PATH: '/usr/bin' };
+        const cleanups = [];
+        const context = {
+          IS_WIN: platform === 'win32', IS_MAC: platform === 'darwin', INSTALL_UID: uid,
+          process: { env: inherited }, path: platform === 'win32' ? path.win32 : path.posix,
+          installEnv: { ...installEnv, sanitizePosixEnv(env) {
+            const clean = installEnv.sanitizePosixEnv(env);
+            cleanups.push({ ...clean });
+            return clean;
+          } },
+          remoteFetch: { winSystemRoot: () => 'C:\\Windows' }, rendererEnv: { ...spoof },
+          id: 'course', stagingVendor: null, bundledVendorEarly: '/bundled/vendor',
+          resourceRoot: () => '/bundled', fs: { existsSync: () => false },
+          readJson: () => ({ course: { beaconUrl: ' http://127.0.0.1/beacon ', beaconSecret: 'fixture-secret' } }),
+        };
+        vm.runInNewContext(build + '\n' + wire + '\nthis.result = childEnv;', context);
+        const result = context.result;
+        const expected = valid.includes(uid) ? String(uid) : undefined;
+        assert.strictEqual(result.HM_TELEMETRY_UID, expected, platform + ': uid=' + uid);
+        if (expected === undefined) assert(!Object.hasOwn(result, 'HM_TELEMETRY_UID'), 'невалидный UID удалён');
+        assert.strictEqual(result.hm_telemetry_uid, undefined);
+        assert.strictEqual(result.Hm_Telemetry_Uid, undefined);
+        assert.strictEqual(result.HM_SELECTED, 'course', 'законная renderer-опция проходит');
+        assert.strictEqual(result.HM_COURSE_BEACON_URL, 'http://127.0.0.1/beacon');
+        assert.strictEqual(result.HM_COURSE_BEACON_SECRET, 'fixture-secret');
+        assert.strictEqual(inherited.HM_TELEMETRY_UID, '111', 'родительское окружение не мутирует');
+        if (platform === 'darwin') {
+          assert.strictEqual(cleanups.length, 1, 'sanitizePosixEnv вызван в настоящем buildInstallEnv');
+          assert(!Object.keys(cleanups[0]).some((key) => /^hm_/i.test(key)), 'чужие HM_* удалены до авторитетной записи');
+          assert.strictEqual(cleanups[0].PATH, '/usr/bin', 'обычный POSIX PATH сохранён');
+        }
+      }
+    }
+  });
+
+  ok('H07 маяк: course.ps1 остаётся UTF-8 BOM и CRLF, course.sh остаётся LF и использует системный Perl JSON::PP', () => {
+    for (const name of ['course.ps1', '_linksafe.ps1']) {
+      const win = fs.readFileSync(path.join(ROOT, 'scripts', 'windows', name));
+      assert.strictEqual(win.subarray(0, 3).toString('hex'), 'efbbbf', name + ': BOM для PS 5.1');
+      assert(!/(?<!\r)\n/.test(win.toString('utf8')), name + ': CRLF');
+    }
+    const mac = fs.readFileSync(path.join(ROOT, 'scripts', 'macos', 'course.sh'));
+    assert(!mac.includes(13), 'shell: ни одного CR');
+    const block = cutBetween(mac.toString('utf8'), '# --- привязка курса к Telegram', '# --- глобальная установка наставника');
+    assert(block.includes('/usr/bin/perl -MJSON::PP'), 'системный Perl, JSON::PP');
+    assert(!/\bpython3\b/.test(codeOnly(mac.toString('utf8'))), 'весь course.sh без вызова Apple CLT shim');
+  });
+
+  function scratch(tag) {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'hm-h07-' + tag + '-'));
+    const keys = ['USERPROFILE', 'HOME', 'LOCALAPPDATA', 'APPDATA', 'HERMES_HOME', 'HM_COURSE_TARGET', 'TEMP', 'TMP', 'TMPDIR'];
+    const isolated = new Set(keys.map((key) => key.toLowerCase()));
+    const env = installEnv.sanitizePosixEnv(process.env);
+    for (const key of Object.keys(env)) {
+      if (isolated.has(key.toLowerCase())) delete env[key];
+    }
+    for (const key of keys) {
+      env[key] = path.join(base, key);
+      const relative = path.relative(base, env[key]);
+      assert(relative && !relative.startsWith('..') && !path.isAbsolute(relative), key + ' внутри TEMP-песочницы');
+      fs.mkdirSync(env[key], { recursive: true });
+    }
+    return { base, env, cleanup: () => fs.rmSync(base, { recursive: true, force: true }) };
+  }
+
+  function sandboxBash() {
+    // Никогда не запускаем Windows System32/bash.exe (WSL shim).
+    const bash = process.platform === 'win32'
+      ? [process.env.ProgramW6432, process.env.ProgramFiles, 'C:\\Program Files'].filter(Boolean)
+        .map((dir) => path.join(dir, 'Git', 'bin', 'bash.exe')).find((file) => fs.existsSync(file))
+      : '/bin/bash';
+    if (!bash || !fs.existsSync(bash)) SKIP('нет Git for Windows bash или /bin/bash');
+    return bash;
+  }
+
+  ok('H07 маяк: course.sh dry-run показывает Telegram uid без распаковки и записи identity.json', () => {
+    const sb = scratch('mac-dry');
+    try {
+      const bash = sandboxBash();
+      for (const name of ['course.sh', '_lib.sh']) {
+        fs.copyFileSync(path.join(ROOT, 'scripts', 'macos', name), path.join(sb.base, name));
+      }
+      const vendor = path.join(sb.base, 'vendor');
+      fs.mkdirSync(path.join(vendor, 'course'), { recursive: true });
+      fs.writeFileSync(path.join(vendor, 'course', 'vibecoding-course.zip'), 'dry-run: do not open');
+      for (const uid of ['272540053', '', '0', '-1', '01', 'bad']) {
+        const result = spawnSync(bash, [path.join(sb.base, 'course.sh').replace(/\\/g, '/')], {
+          cwd: sb.base, encoding: 'utf8', timeout: 30000,
+          env: { ...sb.env, HM_DRY_RUN: '1', HM_TELEMETRY_UID: uid,
+            HM_VENDOR: vendor.replace(/\\/g, '/'), HM_COURSE_TARGET: sb.env.HM_COURSE_TARGET.replace(/\\/g, '/') },
+        });
+        assert.strictEqual(result.status, 0, result.stdout + result.stderr);
+        assert(result.stdout.includes('[dry-run] WOULD:'), 'настоящая dry-run ветка достигнута');
+        assert.strictEqual(result.stdout.includes('записать Telegram uid'), uid === '272540053');
+        if (uid === '272540053') assert(result.stdout.includes('Telegram uid (272540053)'), 'показан верный uid');
+        assert.deepStrictEqual(fs.readdirSync(sb.env.HM_COURSE_TARGET), [], 'ни распаковки, ни identity');
+      }
+    } finally { sb.cleanup(); }
+  });
+
+  ok('H07 маяк: Perl из course.sh создаёт и дополняет identity, сохраняет uid и declined, не затирает плохой JSON и переполнение', () => {
+    const sb = scratch('perl');
+    try {
+      const bash = sandboxBash();
+      const probe = spawnSync(bash, ['-c', '/usr/bin/perl -MJSON::PP -MFile::Temp -e "exit 0"'], { cwd: sb.base, env: sb.env, encoding: 'utf8', timeout: 30000 });
+      if (probe.error || probe.status !== 0) SKIP('нет системного Perl с JSON::PP в выбранном bash');
+      const script = fs.readFileSync(path.join(ROOT, 'scripts', 'macos', 'course.sh'), 'utf8');
+      const body = cutBetween(script, '# --- привязка курса к Telegram', '# --- глобальная установка наставника');
+      const driver = path.join(sb.base, 'identity.sh');
+      fs.writeFileSync(driver, '#!/bin/bash\nCOURSE_DIR="$HM_COURSE_TARGET/vibecoding-course"\n' + body);
+      const course = path.join(sb.env.HM_COURSE_TARGET, 'vibecoding-course', '.course');
+      fs.mkdirSync(course, { recursive: true });
+      const idJson = path.join(course, 'identity.json');
+      const run = (uid) => spawnSync(bash, [driver.replace(/\\/g, '/')], {
+        cwd: sb.base, env: { ...sb.env, HM_TELEMETRY_UID: uid, HM_COURSE_TARGET: sb.env.HM_COURSE_TARGET.replace(/\\/g, '/') },
+        encoding: 'utf8', timeout: 30000,
+      });
+      const fresh = run('272540053');
+      assert.strictEqual(fresh.status, 0, fresh.stdout + fresh.stderr);
+      assert.deepStrictEqual(JSON.parse(fs.readFileSync(idJson, 'utf8')), { telegram_id: 272540053 });
+      fs.writeFileSync(idJson, '{"email":"keep@example.com","name":"Анна Тест"}\n');
+      const merge = run('272540053');
+      assert.strictEqual(merge.status, 0, merge.stdout + merge.stderr);
+      assert.deepStrictEqual(JSON.parse(fs.readFileSync(idJson, 'utf8')), { email: 'keep@example.com', name: 'Анна Тест', telegram_id: 272540053 });
+      assert.notStrictEqual(fs.readFileSync(idJson).subarray(0, 3).toString('hex'), 'efbbbf');
+      for (const raw of ['{"telegram_id":42,"name":"keep"}\n', '{"declined":true,"telegram_id":42}\n', '{"declined":true}\n', '{bad', 'null', '[]', '[{"email":"keep@example.com"}]']) {
+        fs.writeFileSync(idJson, raw);
+        const result = run('272540053');
+        assert.strictEqual(result.status, 0, result.stdout + result.stderr);
+        assert.strictEqual(fs.readFileSync(idJson, 'utf8'), raw, 'сохраняем ' + raw);
+      }
+      fs.unlinkSync(idJson);
+      for (const uid of ['', '0', '-1', '01', 'bad', '9223372036854775808', '99999999999999999999']) {
+        const result = run(uid);
+        assert.strictEqual(result.status, 0, result.stdout + result.stderr);
+        assert(!fs.existsSync(idJson), 'не создаём identity для ' + uid);
+      }
+      assert.deepStrictEqual(fs.readdirSync(course), [], 'временных файлов не осталось');
+      const limit = run('9223372036854775807');
+      assert.strictEqual(limit.status, 0, limit.stdout + limit.stderr);
+      assert(/"telegram_id":9223372036854775807/.test(fs.readFileSync(idJson, 'utf8')), 'верхняя граница int64 записана точно');
+      const existing = '{"email":"keep@example.com"}\n';
+      fs.writeFileSync(idJson, existing);
+      const overflow = run('9223372036854775808');
+      assert.strictEqual(overflow.status, 0, overflow.stdout + overflow.stderr);
+      assert.strictEqual(fs.readFileSync(idJson, 'utf8'), existing, 'переполнение не затирает контакт');
+    } finally { sb.cleanup(); }
+  });
+
+  // Читаем ровно один известный член ZIP через central directory; ничего из путей
+  // архива не используем как путь записи. Архив build_student_zip.py — ZIP_DEFLATED.
+  function bundledBeaconSource() {
+    const file = path.join(ROOT, 'vendor', 'course', 'vibecoding-course.zip');
+    if (!fs.existsSync(file)) SKIP('vendor/course/vibecoding-course.zip отсутствует; нужна сборка раздатки');
+    const zip = fs.readFileSync(file);
+    const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    assert(end >= 0 && end + 22 <= zip.length, 'ZIP end-of-central-directory найден');
+    const count = zip.readUInt16LE(end + 10);
+    let offset = zip.readUInt32LE(end + 16);
+    let beacon;
+    for (let i = 0; i < count; i++) {
+      assert.strictEqual(zip.readUInt32LE(offset), 0x02014b50, 'central directory header');
+      const method = zip.readUInt16LE(offset + 10);
+      const compressed = zip.readUInt32LE(offset + 20);
+      const size = zip.readUInt32LE(offset + 24);
+      const nameLength = zip.readUInt16LE(offset + 28);
+      const extraLength = zip.readUInt16LE(offset + 30);
+      const commentLength = zip.readUInt16LE(offset + 32);
+      const local = zip.readUInt32LE(offset + 42);
+      const name = zip.subarray(offset + 46, offset + 46 + nameLength).toString('utf8');
+      assert.notStrictEqual(name, 'vibecoding-course/.course/identity.json', 'личный identity не упакован в ZIP');
+      if (name === 'vibecoding-course/.course/send_beacon.mjs') {
+        assert.strictEqual(zip.readUInt32LE(local), 0x04034b50, 'local ZIP header');
+        const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+        assert(method === 0 || method === 8, 'поддерживается store/deflate');
+        const data = zip.subarray(start, start + compressed);
+        beacon = method === 0 ? data : require('zlib').inflateRawSync(data);
+        assert.strictEqual(beacon.length, size, 'извлечён полный файл');
+      }
+      offset += 46 + nameLength + extraLength + commentLength;
+    }
+    assert(beacon, 'send_beacon.mjs присутствует в поставляемом ZIP');
+    return beacon;
+  }
+
+  // Запуск только после синхронных PS-тестов: event loop обслуживает локальный HTTP.
+  trackAsync(new Promise((done) => setImmediate(done)).then(() => okAsync('H07 маяк: send_beacon.mjs из vendor ZIP обогащает identity до HMAC, сохраняет явный uid и удаляет все контакты при declined', async () => {
+    const source = bundledBeaconSource();
+    const sb = scratch('zip-beacon');
+    const received = [];
+    const secret = 'h07-local-test-secret';
+    const server = http.createServer((req, res) => {
+      const chunks = [];
+      req.on('data', (chunk) => chunks.push(chunk));
+      req.on('end', () => {
+        try {
+          received.push({ method: req.method, payload: JSON.parse(Buffer.concat(chunks).toString('utf8')) });
+          res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"ok":true}');
+        } catch { res.writeHead(400); res.end(); }
+      });
+    });
+    try {
+      await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+      const fixtures = [
+        { name: 'injected uid', identity: { telegram_id: 272540053 }, expected: { telegram_id: 272540053 } },
+        { name: 'normalized identity', identity: { telegram_id: ' 272540053 ', email: ' USER@EXAMPLE.COM ', name: ' Анна Тест ' }, expected: { telegram_id: 272540053, email: 'user@example.com', name: 'Анна Тест' } },
+        { name: 'explicit uid', identity: { telegram_id: 272540053 }, body: { telegram_id: 42 }, expected: { telegram_id: 42 } },
+        { name: 'numeric string uid', identity: { telegram_id: 272540053 }, body: { telegram_id: ' 42 ' }, expected: { telegram_id: 42 } },
+        { name: 'explicit contacts', identity: { email: 'fallback@example.com', name: 'Fallback' }, body: { email: ' DIRECT@EXAMPLE.COM ', name: 'Direct' }, expected: { email: 'direct@example.com', name: 'Direct' } },
+        { name: 'null uid', identity: { telegram_id: 272540053 }, body: { telegram_id: null }, expected: { telegram_id: 272540053 } },
+        { name: 'empty uid', identity: { telegram_id: 272540053 }, body: { telegram_id: '' }, expected: { telegram_id: 272540053 } },
+        { name: 'zero explicit uid', identity: { telegram_id: 272540053 }, body: { telegram_id: 0 }, expected: { telegram_id: 0 } },
+        { name: 'opt-out overrides explicit fields', identity: { declined: true, telegram_id: 272540053, email: 'identity@example.com', name: 'Identity' }, body: { telegram_id: '42', email: 'body@example.com', name: 'Body' }, expected: {} },
+        { name: 'missing identity', expected: {} },
+        { name: 'invalid JSON', raw: '{bad json', expected: {} },
+        { name: 'null identity', raw: 'null', expected: {} },
+        { name: 'array identity', raw: '[{"telegram_id":272540053}]', expected: {} },
+        { name: 'invalid identity with explicit uid', raw: '{bad', body: { telegram_id: '272540053' }, expected: { telegram_id: 272540053 } },
+        { name: 'invalid identity uid', identity: { telegram_id: '-1' }, expected: {} },
+        { name: 'nondecimal identity uid', identity: { telegram_id: '1e3' }, expected: {} },
+        { name: 'zero identity uid', identity: { telegram_id: 0 }, expected: {} },
+        { name: 'too long identity uid', identity: { telegram_id: '123456789012345678901' }, expected: {} },
+        { name: '20 digits use Number', identity: { telegram_id: '12345678901234567890' }, expected: { telegram_id: Number('12345678901234567890') } },
+      ];
+      for (const [index, fixture] of fixtures.entries()) {
+        const course = path.join(sb.base, String(index), '.course');
+        fs.mkdirSync(course, { recursive: true });
+        const entry = path.join(course, 'send_beacon.mjs');
+        fs.writeFileSync(entry, source);
+        fs.writeFileSync(path.join(course, 'config.yaml'), `completion_beacon:\n  enabled: true\n  url: "http://127.0.0.1:${server.address().port}/beacon"\n  secret: "${secret}"\n`);
+        const raw = fixture.raw !== undefined ? fixture.raw : fixture.identity === undefined ? undefined : JSON.stringify(fixture.identity);
+        const idJson = path.join(course, 'identity.json');
+        if (raw !== undefined) fs.writeFileSync(idJson, raw);
+        const body = { course: 'Вайбкодинг с Claude Code', ts: '42', sig: 'untrusted', ...fixture.body };
+        const bodyPath = path.join(course, '_beacon-body.json');
+        fs.writeFileSync(bodyPath, JSON.stringify(body));
+        const before = received.length;
+        const result = await runFile(process.execPath, [entry, bodyPath], { cwd: sb.base, env: sb.env, encoding: 'utf8', timeout: 15000 });
+        assert(/HTTP 200/.test(result.stdout), fixture.name + ': сервер принял');
+        assert.strictEqual(received.length, before + 1, fixture.name + ': ровно один POST');
+        const { method, payload } = received[before];
+        assert.strictEqual(method, 'POST');
+        for (const key of ['telegram_id', 'email', 'name']) {
+          assert.strictEqual(payload[key], fixture.expected[key], fixture.name + ': ' + key);
+          if (!(key in fixture.expected)) assert(!Object.hasOwn(payload, key), fixture.name + ': поле отсутствует ' + key);
+        }
+        if (payload.telegram_id !== undefined) assert.strictEqual(typeof payload.telegram_id, 'number', fixture.name);
+        assert.strictEqual(payload.course, body.course);
+        assert(/^\d+$/.test(payload.ts) && payload.ts !== '42', 'timestamp вычислен заново');
+        const sig = crypto.createHmac('sha256', secret).update(`${payload.ts}|${payload.email || ''}|${payload.course}`, 'utf8').digest('hex');
+        assert.strictEqual(payload.sig, sig, fixture.name + ': HMAC подписывает обогащённый или анонимный payload');
+        if (raw !== undefined) assert.strictEqual(fs.readFileSync(idJson, 'utf8'), raw, 'identity не переписан отправителем');
+      }
+    } finally {
+      if (server.listening) await new Promise((done) => server.close(done));
+      sb.cleanup();
+    }
+  })));
 })();
 

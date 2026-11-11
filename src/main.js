@@ -245,11 +245,11 @@ function logToFile(id, line) {
       if (!g.ok) { blockLog(linkGuard.describe(g, 'журналу установки')); return; }
       if (st && (!st.isFile() || st.nlink !== 1)) { blockLog('install.log — не обычный файл или у него есть жёсткие ссылки'); return; }
     }
-    const clean = typeof sanitizeForInstallLog === 'function'
-      ? sanitizeForInstallLog
-      : (v) => String(v == null ? '' : v).replace(/\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, '');
-    const safeId = clean(id);
-    const safeLine = clean(line);
+    const fallbackClean = (v) => String(v == null ? '' : v).replace(/\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, '');
+    const hasSanitize = typeof sanitizeForInstallLog === 'function';
+    const safeId = hasSanitize ? sanitizeForInstallLog(id) : fallbackClean(id);
+    const safeLine = hasSanitize ? sanitizeForInstallLog(line) : fallbackClean(line);
+    // Оба пути (живой процесс с sanitizeForInstallLog и срезанный VM-тест logToFile) очищают управляющие символы.
     fs.writeSync(logFd, '[' + new Date().toISOString() + '] [' + safeId + '] ' + safeLine + '\n');
   } catch (e) {
     // Дескриптор мог протухнуть (файл убрали/переименовали) — уроним его, следующая
@@ -1352,6 +1352,13 @@ ipcMain.handle('run-component', async (_evt, payload) => {
   const courseCfg = readJson('config.json', {}).course || {};
   childEnv.HM_COURSE_BEACON_URL = String(courseCfg.beaconUrl || '').trim();
   childEnv.HM_COURSE_BEACON_SECRET = courseCfg.beaconSecret || '';
+  // Привязка курса — только из UID главного процесса. Renderer не допускается
+  // к этому ключу; унаследованные HM_* на POSIX уже удалил buildInstallEnv.
+  if (/^[1-9]\d{0,19}$/.test(String(INSTALL_UID || ''))) {
+    childEnv.HM_TELEMETRY_UID = String(INSTALL_UID);
+  } else {
+    delete childEnv.HM_TELEMETRY_UID;
+  }
   // HM_REMOTE_CACHE ставим ТОЛЬКО из проверенного пути (или не ставим вовсе).
   if (remoteCache) childEnv.HM_REMOTE_CACHE = remoteCache;
   // Dry-run авторитетно доезжает до скрипта ДО spawn (даже если пришёл из process.env,

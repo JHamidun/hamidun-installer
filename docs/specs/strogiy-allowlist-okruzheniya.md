@@ -14,6 +14,8 @@
 
 ## Как работает
 
+Для привязки курса действует тот же барьер: `HM_TELEMETRY_UID` отсутствует в `RENDERER_ENV_ALLOW`. В `run-component` (`src/main.js:1352-1362`) главный процесс задаёт его только из положительного числового `INSTALL_UID` (1–20 цифр), а при невалидном UID удаляет. На macOS это происходит после `sanitizePosixEnv`, который удаляет унаследованные `HM_*`. Проверка исполняет настоящие `buildInstallEnv` и блок окружения через VM; детали и тесты — в [спеке маяка](mayak-zaversheniya-kursa.md).
+
 **1. Renderer отдаёт env через IPC.** `src/renderer/app.js:1333-1385`, функция `envForRun()`, собирает объект из 13 ключей `HM_*` (`HM_CONFIG_REPO_URL`, `HM_CONFIG_REPO_BRANCH`, `HM_CLAUDE_EXT_ID`, `HM_HOME`, `HM_KEEP_SKILLS`, `HM_ALL_PACK_SKILLS`, `HM_BRIDGE_ENDPOINT`, `HM_BRIDGE_PACDOMAINS`, `HM_SELECTED`, `HM_ADDITIVE`, `HM_REPAIR`, `HM_REPAIR_CONFIRMED`, `HM_HANDY_MIC`) и передаёт его в `window.installer.runComponent(id, runEnv)` (`src/renderer/app.js:1721`). `src/preload.js:8` пробрасывает это как `ipcRenderer.invoke('run-component', { id, env })`.
 
 **2. Main отрезает `HM_REMOTE_CACHE` ещё до фильтра.** `src/main.js:1085-1086`: копия `payload.env` и безусловный `delete rendererEnv.HM_REMOTE_CACHE`. Путь кэша докачки задаёт только main из sha-проверенного места.
