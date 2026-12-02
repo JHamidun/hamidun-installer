@@ -242,101 +242,81 @@
     {
       "remoteId": "git",
       "name": "Git for macOS (dugite, arm64+x64)",
-      "sizeBytes": 123139118,
-      "sha256": "c5c73af2f019cd97ea7b76701ed970dc5bf478fba254f92888968e78b3951b79",
+      "sizeBytes": 130495742,
+      "sha256": "da3b2d222a9c73f7ec7dd873d5e92654cb6f66762826e9f88fe3a689bfc35649",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/git-darwin-c5c73af2f019cd97ea7b76701ed970dc5bf478fba254f92888968e78b3951b79.zip"
-        },
-        {
-          "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/git-darwin-c5c73af2f019cd97ea7b76701ed970dc5bf478fba254f92888968e78b3951b79.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/git-darwin-da3b2d222a9c73f7ec7dd873d5e92654cb6f66762826e9f88fe3a689bfc35649.zip"
         }
       ],
       "installRelPath": "scripts/macos/git.sh",
       "gatedFiles": {
-        "git-macos-arm64.tar.gz": "e561cfc80c755e6f3e938653e81efcd025c9827a5b76dd42778b1159b3fab437",
-        "git-macos-x64.tar.gz": "caf27c36b8834969550535bcd5e58186f970e080d1e175e76d9c1de3aac409ed"
+        "git-macos-arm64.tar.gz": "a882ec6882416b57d212a22bac845ae27944f96cf73453a864f6a12c17863a79",
+        "git-macos-x64.tar.gz": "3fdb0c2f102fe0273d64b5d5fb77315c19f2b4648a154593723cb9ed98f2bc7d"
       },
       "platform": "darwin"
     },
     {
       "remoteId": "node",
       "name": "Node.js LTS (macOS pkg)",
-      "sizeBytes": 93030393,
-      "sha256": "50d89c2b4423b15c77c7af1b7c75a7abe60cce8c13adf19a990dbad5152a4437",
+      "sizeBytes": 93306881,
+      "sha256": "2f7510a81f1ef32e3cb7958343207d8fd2ab7ef42bdacb03ff3bc2eb0d17687a",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/node-darwin-50d89c2b4423b15c77c7af1b7c75a7abe60cce8c13adf19a990dbad5152a4437.zip"
-        },
-        {
-          "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/node-darwin-50d89c2b4423b15c77c7af1b7c75a7abe60cce8c13adf19a990dbad5152a4437.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/node-darwin-2f7510a81f1ef32e3cb7958343207d8fd2ab7ef42bdacb03ff3bc2eb0d17687a.zip"
         }
       ],
       "installRelPath": "scripts/macos/node.sh",
       "gatedFiles": {
-        "node.pkg": "905ddb9b5cd66fc537cdeb149fafbe526b95915781a588be96632c01a106bfa5"
+        "node.pkg": "0170a3bbd6fa8580dda6a63a73689850a54be62d203f57a87dc3abc3951cf74b"
       },
       "platform": "darwin"
     },
     {
       "remoteId": "vscode",
       "name": "Visual Studio Code (macOS)",
-      "sizeBytes": 547342626,
-      "sha256": "a74e1a68a72d4a863dcb2907da8e0957d4e4a6b3173f1f0e08da62a124fb8deb",
+      "sizeBytes": 645540559,
+      "sha256": "e04655abea784cbe7cb310700a13ccdc9cf82125ab23c30fac2c110944ab02c0",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/vscode-darwin-a74e1a68a72d4a863dcb2907da8e0957d4e4a6b3173f1f0e08da62a124fb8deb.zip"
-        },
-        {
-          "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/vscode-darwin-a74e1a68a72d4a863dcb2907da8e0957d4e4a6b3173f1f0e08da62a124fb8deb.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/vscode-darwin-e04655abea784cbe7cb310700a13ccdc9cf82125ab23c30fac2c110944ab02c0.zip"
         }
       ],
       "installRelPath": "scripts/macos/vscode.sh",
       "gatedFiles": {
-        "vscode.zip": "d9ca70eaa5334b3fc648a5209ef6c648d4fc348e7e8c9a9da5e31303a5542920"
+        "vscode.zip": "12e1b30318ae23a96d6c04e37171b639b61fb19c3782f1450e56ed15aee924c8"
       },
       "platform": "darwin"
     },
     {
       "remoteId": "cursor",
       "name": "Cursor (macOS dmg)",
-      "sizeBytes": 455448060,
-      "sha256": "2bc82668445d3ab3625cfbf5c5fd5a625e94014bbd7d75bffe141693911eb581",
+      "sizeBytes": 483940885,
+      "sha256": "cf4e992e85bc4b6016eb71bcdd96f8fb33db0a8cdcd1d699d7cbc6ced649735d",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/cursor-darwin-2bc82668445d3ab3625cfbf5c5fd5a625e94014bbd7d75bffe141693911eb581.zip"
-        },
-        {
-          "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/cursor-darwin-2bc82668445d3ab3625cfbf5c5fd5a625e94014bbd7d75bffe141693911eb581.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/cursor-darwin-cf4e992e85bc4b6016eb71bcdd96f8fb33db0a8cdcd1d699d7cbc6ced649735d.zip"
         }
       ],
       "installRelPath": "scripts/macos/cursor.sh",
       "gatedFiles": {
-        "cursor.dmg": "96fbe2d51b87cb70843c3ebda88d123908fccf53d669ce8d47a65898b68ca20f"
+        "cursor.dmg": "a3639f7d2afa9ad99ea7b95431ffc76a5c9d791c407789ca4090819e00208bfc"
       },
       "platform": "darwin"
     },
     {
       "remoteId": "claude",
       "name": "Claude Code CLI (npm-cache)",
-      "sizeBytes": 243637304,
-      "sha256": "cb0f07e1026e0e7afaa3d8c2a0fe09da930248b5f75c0a7a2654e362adb13037",
+      "sizeBytes": 370323872,
+      "sha256": "72ba5db9bbeff80923b8c5b2a2b98cca3cb0565fc30355fc1d27091128f069d8",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/claude-darwin-cb0f07e1026e0e7afaa3d8c2a0fe09da930248b5f75c0a7a2654e362adb13037.zip"
-        },
-        {
-          "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/claude-darwin-cb0f07e1026e0e7afaa3d8c2a0fe09da930248b5f75c0a7a2654e362adb13037.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/claude-darwin-72ba5db9bbeff80923b8c5b2a2b98cca3cb0565fc30355fc1d27091128f069d8.zip"
         }
       ],
       "installRelPath": "scripts/macos/claude.sh",
@@ -347,15 +327,11 @@
       "remoteId": "mascot",
       "name": "Claude Mascot (macOS)",
       "sizeBytes": 202286822,
-      "sha256": "da4a22a88f07f016825178edc28d797707e7192e0a80cd67639680ad90098313",
+      "sha256": "20662692e394716cb9db96b9d575f9dc2b0f87e3da93b6e08f35c1588deaf772",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/mascot-darwin-da4a22a88f07f016825178edc28d797707e7192e0a80cd67639680ad90098313.zip"
-        },
-        {
-          "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/mascot-darwin-da4a22a88f07f016825178edc28d797707e7192e0a80cd67639680ad90098313.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/mascot-darwin-20662692e394716cb9db96b9d575f9dc2b0f87e3da93b6e08f35c1588deaf772.zip"
         }
       ],
       "installRelPath": "scripts/macos/mascot.sh",
@@ -385,16 +361,12 @@
     {
       "remoteId": "config",
       "name": "Claude config pack",
-      "sizeBytes": 184756332,
-      "sha256": "9cc37de466421f934e9f7cfa6e2248917819b80dcf140ee0afdf8646a56e121d",
+      "sizeBytes": 184630285,
+      "sha256": "35167313dc6ca9f1d803ec16a0b3e4b431563cfae890821d5188c845f256f6b1",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/config-darwin-9cc37de466421f934e9f7cfa6e2248917819b80dcf140ee0afdf8646a56e121d.zip"
-        },
-        {
-          "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/config-darwin-9cc37de466421f934e9f7cfa6e2248917819b80dcf140ee0afdf8646a56e121d.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/config-darwin-35167313dc6ca9f1d803ec16a0b3e4b431563cfae890821d5188c845f256f6b1.zip"
         }
       ],
       "installRelPath": "scripts/macos/config.sh",
@@ -404,44 +376,36 @@
     {
       "remoteId": "pydeps",
       "name": "Python + wheels (pydeps, macOS)",
-      "sizeBytes": 199401101,
-      "sha256": "743149e5c7c3ed48aa14ef1c3763d638346139ad7e0bb918916ea056e3252542",
+      "sizeBytes": 205202323,
+      "sha256": "1c134dbd6f73580f527ace1f1027ab277c03124bc4c161f0f83ecfec355550df",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/pydeps-darwin-743149e5c7c3ed48aa14ef1c3763d638346139ad7e0bb918916ea056e3252542.zip"
-        },
-        {
-          "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/pydeps-darwin-743149e5c7c3ed48aa14ef1c3763d638346139ad7e0bb918916ea056e3252542.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/pydeps-darwin-1c134dbd6f73580f527ace1f1027ab277c03124bc4c161f0f83ecfec355550df.zip"
         }
       ],
       "installRelPath": "scripts/macos/pydeps.sh",
       "gatedFiles": {
-        "python.pkg": "2ec2355c1b3225ce1075fc1b562a6e113017aa6177df87c410667638c1574a09"
+        "python.pkg": "8373e58da4ea146b3eb1c1f9834f19a319440b6b679b06050b1f9ee3237aa8e4"
       },
       "platform": "darwin"
     },
     {
       "remoteId": "extension",
       "name": "VS Code extensions (Claude Code + шрифт, macOS)",
-      "sizeBytes": 233220794,
-      "sha256": "19e85bc27c2b429f7f93fea48f64a5207749ce8ab7dd7601ad15c7d558ad8db6",
+      "sizeBytes": 381579978,
+      "sha256": "dada967c2c35f36dd2e914b4521bf2418dacbbd6628267bd0d946f16b4359a10",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/extension-darwin-19e85bc27c2b429f7f93fea48f64a5207749ce8ab7dd7601ad15c7d558ad8db6.zip"
-        },
-        {
-          "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/extension-darwin-19e85bc27c2b429f7f93fea48f64a5207749ce8ab7dd7601ad15c7d558ad8db6.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/extension-darwin-dada967c2c35f36dd2e914b4521bf2418dacbbd6628267bd0d946f16b4359a10.zip"
         }
       ],
       "installRelPath": "scripts/macos/extension.sh",
       "gatedFiles": {
         "JetBrainsMono-Regular.ttf": "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f",
-        "claude-code-arm64.vsix": "6bdac01ea938a1870cdc51bf82131c8bbd92c4732e4b7133355a6c0b9e8e3f78",
-        "claude-code-x64.vsix": "e021b05e2dbf0c745b7c242323ae76cbeb3ef5f801444663e6bdffddbc304375"
+        "claude-code-arm64.vsix": "4267990ecf156897bda26741835560bc0f300ddfc8b0ef2cdc28c46c6b59b84c",
+        "claude-code-x64.vsix": "68b186a3c05812178e6b5f9192a7c9d0743738bda7b1b384e5ceceb548e981a6"
       },
       "platform": "darwin"
     },
@@ -469,22 +433,18 @@
     {
       "remoteId": "handy",
       "name": "Handy (голосовой ввод, arm64+x64)",
-      "sizeBytes": 41571199,
-      "sha256": "3a3f886c8065fc1bcc725a4e4a004e19aa234d23c21f6afe505e90d691598b30",
+      "sizeBytes": 30152926,
+      "sha256": "707d2d551011387205723ccb085bd32e85fac13de9c417586ecd2ead2daa9894",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/handy-darwin-3a3f886c8065fc1bcc725a4e4a004e19aa234d23c21f6afe505e90d691598b30.zip"
-        },
-        {
-          "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/handy-darwin-3a3f886c8065fc1bcc725a4e4a004e19aa234d23c21f6afe505e90d691598b30.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/handy-darwin-707d2d551011387205723ccb085bd32e85fac13de9c417586ecd2ead2daa9894.zip"
         }
       ],
       "installRelPath": "scripts/macos/handy.sh",
       "gatedFiles": {
-        "handy-macos-arm64.dmg": "81ac05aaaf4fafa62826bb40c5cf0bc0c813fb6fc8255497480e762620779417",
-        "handy-macos-x64.dmg": "03b3edb44eef448187643c40af8626202881374f952c9cc3039848ff6f9c1b1b"
+        "handy-macos-arm64.dmg": "b8b893fbf9e8262abb0e363cb0ac6715cc69eac2fd6ffd8c0785278083a0e3ca",
+        "handy-macos-x64.dmg": "1a1bdfeacb93bcb91209ee4da8a68248cbc8d8b0168824075c8a02866b079db4"
       },
       "platform": "darwin"
     },
