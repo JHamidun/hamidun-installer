@@ -102,7 +102,6 @@ const VENDOR_PARTS = {
     // scripts/windows/course.ps1:31
     course: ['course/vibecoding-course.zip'],
     // scripts/windows/nomad.ps1:88-102 + манифест целостности (nomad.ps1:200-215)
-    nomad: ['nomad-src', 'nomad-src.sha256'],
     // scripts/windows/uv.ps1:27 и :42 — обе копии кладутся 1:1
     uv: ['apps/uv'],
     // scripts/windows/mascot.ps1:7 — копия 1:1
@@ -122,7 +121,6 @@ const VENDOR_PARTS = {
     // pydeps.sh:15 (pkg) + :53 (колёса) + :72 (браузеры вшиты, в отличие от Windows)
     pydeps: ['apps/python.pkg', 'pywheels', { glob: 'playwright-browsers-*', pick: 'max' }],
     course: ['course/vibecoding-course.zip'],                       // course.sh:7
-    nomad: ['nomad-src', 'nomad-src.sha256'],                       // nomad.sh:37,49
     uv: [{ glob: 'apps/uv-macos-*.tar.gz', pick: 'max' }],          // uv.sh:27
     mascot: ['apps/claude-mascot'],                                 // mascot.sh:41
     handy: [{ glob: 'apps/handy-macos-*.dmg', pick: 'max' }],       // handy.sh:47
@@ -156,6 +154,8 @@ const NO_BUNDLED_PAYLOAD = {
     why: 'remote-бандл vendor/openclaw-bundle (размер — из remote-components.json)' },
   opencode: { note: 'офлайн-бандл OpenCode CLI докачивается с S3 при установке',
     why: 'remote-бандл vendor/opencode-bundle (размер — из remote-components.json)' },
+  nomad: { note: 'Nomad Desktop v0.23.6 докачивается с S3 при установке (+ Python 3.14 и библиотеки через uv)',
+    why: 'remote-бандл vendor/nomad-desktop (win32) / vendor/nomad-darwin (darwin), размер — из remote-components.json' },
   'ai-memory': { note: 'вшит в установщик (< 100 КБ)', why: 'лёгкий 5-слойный рантайм + классификатор ai-decide из ai-driverpack/runtimes' },
   // Онлайн-компонент: роутер и хук вшиты (< 100 КБ), а модель ONNX int8 (118 308 126 байт + tokenizer.json
   // 17 082 913 байт, закреплены SHA-256) и колёса onnxruntime/tokenizers/numpy качаются при установке.

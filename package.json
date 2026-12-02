@@ -145,7 +145,11 @@
             "!hermes-bundle/**",
             "!openclaw-bundle/**",
             "!opencode-bundle/**",
-            "!kimi-bundle/**"
+            "!kimi-bundle/**",
+            "!nomad-desktop/**",
+            "!nomad-desktop.sha256",
+            "!nomad-darwin/**",
+            "!nomad-darwin.sha256"
           ]
         }
       ]

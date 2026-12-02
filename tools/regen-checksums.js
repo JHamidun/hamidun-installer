@@ -57,16 +57,26 @@ function walkFiles(dir, acc) {
 }
 
 const targets = walkFiles(path.join(VENDOR, 'apps'), []);
-for (const rel of ['course/vibecoding-course.zip', 'nomad-src.sha256', 'nomad-profile.sha256', 'nomad-src/pyproject.toml']) {
+for (const rel of [
+  'course/vibecoding-course.zip',
+  'nomad-desktop.sha256',
+  'nomad-darwin.sha256',
+  'nomad-src.sha256',
+  'nomad-profile.sha256',
+  'nomad-src/pyproject.toml',
+]) {
   const p = path.join(VENDOR, rel);
   try { if (fs.statSync(p).size > 0) targets.push(p); } catch (e) { /* нет — пропускаем, как ps1 */ }
 }
-// Независимые SHA-256 пины манифестов офлайн-бандлов (hermes/openclaw качаются с S3 в HM_REMOTE_CACHE
+// Независимые SHA-256 пины манифестов офлайн-бандлов (hermes/openclaw/nomad качаются с S3 в HM_REMOTE_CACHE
 // и сверяют bundle-manifest.json с вшитым vendor/checksums.json по относительному ключу).
 const BUNDLE_MANIFEST_PINS = [
   'hermes-bundle/bundle-manifest.json',
   'openclaw-bundle/bundle-manifest.json',
   'openclaw-bundle/SHA256SUMS',
+  'nomad-desktop/bundle-manifest.json',
+  'nomad-desktop/app/Nomad.exe',
+  'nomad-darwin/bundle-manifest.json',
 ];
 const relTargets = [];
 for (const rel of BUNDLE_MANIFEST_PINS) {

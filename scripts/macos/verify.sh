@@ -230,12 +230,12 @@ DP_OK=0
   && [ -x "$DP_BIN/hermes-harness" ] && DP_OK=1
 dp_report "$(dp_mode hermes)" "$DP_OK" "CHECK ok Hermes Harness" "CHECK fail Hermes Harness" "CHECK skip Hermes Harness" \
   "нет hermes в изолированном окружении ~/.ai-driverpack/hermes/venv, профиля config.yaml или команды hermes-harness"
-# Nomad, OpenClaw, OpenCode — те же правила режима (зеркало verify.ps1). Nomad — своя команда nmd (имя hermes он
-# больше не занимает): шим uv в ~/.local/bin или сам uv-тул nomad-agent.
+# Nomad, OpenClaw, OpenCode — те же правила режима (зеркало verify.ps1). Nomad — Nomad Clean v0.23.6
+# (~/Library/Application Support/Nomad/bin/nmd) или прежняя команда nmd (имя hermes он больше не занимает).
 DP_OK=0
-{ [ -x "$DP_BIN/nmd" ] || [ -x "$HOME/.local/share/uv/tools/nomad-agent/bin/nmd" ] || have nmd; } && DP_OK=1
+{ [ -x "$HOME/Library/Application Support/Nomad/bin/nmd" ] || [ -x "$DP_BIN/nmd" ] || [ -x "$HOME/.local/share/uv/tools/nomad-agent/bin/nmd" ] || have nmd; } && DP_OK=1
 dp_report "$(dp_mode nomad)" "$DP_OK" "CHECK ok Nomad" "CHECK fail Nomad" "CHECK skip Nomad" \
-  "Nomad не найден: нет команды ~/.local/bin/nmd и uv-тула ~/.local/share/uv/tools/nomad-agent"
+  "Nomad не найден: нет ~/Library/Application Support/Nomad/bin/nmd и команды nmd"
 # OpenClaw — npm-пакет в префиксе ~/.local (openclaw.sh): команда ~/.local/bin/openclaw и сам пакет.
 DP_OK=0
 { { [ -x "$DP_BIN/openclaw" ] && [ -f "$HOME/.local/lib/node_modules/openclaw/package.json" ]; } || have openclaw; } && DP_OK=1

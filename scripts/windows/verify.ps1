@@ -495,13 +495,17 @@ $dpOk = Test-HmDpFiles @((Join-Path $dpHome '.ai-driverpack\hermes\venv\Scripts\
 Write-HmDpCheck (Get-HmDpMode 'hermes') $dpOk "CHECK ok Hermes Harness" "CHECK fail Hermes Harness" "CHECK skip Hermes Harness" `
     'нет hermes.exe в изолированном окружении ~/.ai-driverpack\hermes\venv, профиля config.yaml или команды hermes-harness.cmd'
 # Nomad, OpenClaw, OpenCode — те же правила режима, что у пакета выше (выбран — ok/fail, не выбран — строки нет).
-# Nomad — своя команда nmd (имя hermes он больше не занимает): шим uv в ~/.local\bin или сам uv-тул nomad-agent.
-$dpOk = (Test-Path -LiteralPath (Join-Path $dpBin 'nmd.exe') -PathType Leaf) -or
+# Nomad — нативное приложение Nomad Desktop (%LOCALAPPDATA%\Programs\Nomad\Nomad.exe + bin\nmd.cmd)
+# или прежняя команда nmd (имя hermes он больше не занимает).
+$dpLad = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $dpHome 'AppData\Local' }
+$dpOk = (Test-Path -LiteralPath (Join-Path $dpLad 'Programs\Nomad\Nomad.exe') -PathType Leaf) -or
+        (Test-Path -LiteralPath (Join-Path $dpLad 'Programs\Nomad\bin\nmd.cmd') -PathType Leaf) -or
+        (Test-Path -LiteralPath (Join-Path $dpBin 'nmd.exe') -PathType Leaf) -or
         (Test-Path -LiteralPath (Join-Path $dpAppData 'uv\tools\nomad-agent\Scripts\nmd.exe') -PathType Leaf) -or
         (Test-Path -LiteralPath (Join-Path $dpHome '.local\share\uv\tools\nomad-agent\Scripts\nmd.exe') -PathType Leaf) -or
         (Test-HmDpCommand 'nmd')
 Write-HmDpCheck (Get-HmDpMode 'nomad') $dpOk "CHECK ok Nomad" "CHECK fail Nomad" "CHECK skip Nomad" `
-    'Nomad не найден: нет команды nmd.exe в ~/.local\bin и uv-тула nomad-agent (%APPDATA%\uv\tools\nomad-agent)'
+    'Nomad не найден: нет Nomad Desktop (%LOCALAPPDATA%\Programs\Nomad\Nomad.exe) и команды nmd'
 # OpenClaw — npm-пакет в префиксе %APPDATA%\npm (openclaw.ps1): команда openclaw.cmd и сам пакет.
 $dpOk = (Test-HmDpFiles @((Join-Path $dpAppData 'npm\openclaw.cmd'), (Join-Path $dpAppData 'npm\node_modules\openclaw\package.json'))) -or
         (Test-Path -LiteralPath (Join-Path $dpBin 'openclaw.cmd') -PathType Leaf) -or

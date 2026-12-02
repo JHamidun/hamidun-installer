@@ -325,7 +325,7 @@
     "course": "Curso Interactivo — Gratis",
     "ai-harnesses": "Harnesses y Agentes de IA (AI DriverPack)",
     "ai-memory-group": "Memoria de IA y Modelo Local de Decisión",
-    "agent": "Nomad — Agente Autónomo de IA (Beta Privada)",
+    "agent": "Nomad Desktop — Agente de IA Nativo",
     "dev-tools": "Utilidades de Desarrollo e IA",
     "vpn": "Puente de Conectividad Regional",
     "mascot-group": "Widget Compañero de Escritorio",
@@ -470,11 +470,11 @@
       "sizeNote": "incluido en el instalador (< 100 KB)"
     },
     "nomad": {
-      "name": "Nomad — Agente IA Privado (Beta Cerrada)",
-      "desc": "Agente autónomo por invitación con panel web local.",
-      "brief": "Beta cerrada — instala solo con invitación",
-      "why": "Nomad se encuentra actualmente en fase beta cerrada: solo los participantes en las pruebas tienen acceso a la nube de Nomad. La casilla está desmarcada de forma predeterminada; márcala solo si te han invitado a la prueba.",
-      "sizeNote": "+ Python y las librerías se descargan de internet (requiere conexión a la red)"
+      "name": "Nomad Desktop — Agente de IA Nativo (App + 19 MCP)",
+      "desc": "Aplicación nativa Nomad Desktop v0.23.6 (Windows: Nomad.exe firmado con Certum EV con accesos directos; macOS: Nomad Clean v0.23.6 con panel web en 127.0.0.1:9120). Interfaz clara, Cron Inbox, emparejamiento QR, 19 conectores y aislamiento total de Hermes. Se descarga desde S3 al instalar; Python 3.14 aislado con uv.",
+      "brief": "App nativa Nomad Desktop v0.23.6 · aislada de Hermes · opcional",
+      "why": "Aplicación de escritorio nativa Nomad v0.23.6 en su propia carpeta (%LOCALAPPDATA%\\Programs\\Nomad), sin conflictos con Hermes.",
+      "sizeNote": "Nomad Desktop v0.23.6 se descarga desde S3 al instalar (+ Python 3.14 aislado con uv)"
     },
     "uv": {
       "name": "uv — Gestor Python Ultrarrápido",

@@ -500,6 +500,151 @@ if [ -z "$DRY" ]; then
   fi
 fi
 
+# === Nomad Clean v0.23.6 (macOS: изолированное ядро + веб-панель + 19 РФ MCP + 152-ФЗ) ===
+# Если в HM_VENDOR лежит nomad-darwin (core + package + nomad-darwin.sha256), ставим в
+# "$HOME/Library/Application Support/Nomad" без какого-либо касания ~/.hermes.
+DARWIN_SRC="${HM_NOMAD_DARWIN:-}"
+if [ -z "$DARWIN_SRC" ] && [ -n "${HM_VENDOR:-}" ] && [ -d "$HM_VENDOR/nomad-darwin" ]; then
+  DARWIN_SRC="$HM_VENDOR/nomad-darwin"
+fi
+if [ -n "$DARWIN_SRC" ] && [ -f "$DARWIN_SRC/core/pyproject.toml" ] && [ -f "$DARWIN_SRC/package/distribution.yaml" ]; then
+  NOMAD_VER="0.23.6"
+  PY_SERIES="3.14"
+  NOMAD_ROOT="$HOME/Library/Application Support/Nomad"
+  CORE_DIR="$NOMAD_ROOT/core"
+  PKG_DIR="$NOMAD_ROOT/package"
+  VENV_DIR="$NOMAD_ROOT/venv"
+  HOME_ROOT="$NOMAD_ROOT/home"
+  PROF_DIR="$HOME_ROOT/profiles/nomad"
+  BIN_DIR="$NOMAD_ROOT/bin"
+  TOOLS_DIR="$NOMAD_ROOT/tools"
+  MANIFEST_SHA="${DARWIN_SRC%/}.sha256"
+  echo "Nomad Clean v$NOMAD_VER → $NOMAD_ROOT"
+
+  if [ ! -f "$MANIFEST_SHA" ]; then
+    echo "ОШИБКА: отсутствует манифест целостности $MANIFEST_SHA — установка Nomad прервана (fail-closed)."
+    exit 1
+  fi
+  if [ -n "$DRY" ]; then
+    echo "  [dry-run] WOULD: проверить $MANIFEST_SHA и дерево $DARWIN_SRC"
+    echo "  [dry-run] WOULD: установить Nomad Clean v$NOMAD_VER в $NOMAD_ROOT (изолированно от ~/.hermes)"
+    echo "  [dry-run] WOULD: создать $BIN_DIR/nmd и ~/.local/bin/nmd (веб-панель 127.0.0.1:9120)"
+    exit 0
+  fi
+
+  verify_artifact "$MANIFEST_SHA"
+  # Проверка каждого файла дерева nomad-darwin по манифесту.
+  (
+    cd "$DARWIN_SRC"
+    while IFS= read -r line; do
+      [ -z "$line" ] && continue
+      want="${line%%  *}"
+      rel="${line#*  }"
+      if [ ! -f "$rel" ] || [ -L "$rel" ]; then
+        echo "ОШИБКА: файл $rel отсутствует или является ссылкой в nomad-darwin." >&2
+        exit 1
+      fi
+      got="$(shasum -a 256 "$rel" | awk '{print $1}')"
+      if [ "$got" != "$want" ]; then
+        echo "ОШИБКА: SHA-256 не совпал для $rel в nomad-darwin." >&2
+        exit 1
+      fi
+    done < "$MANIFEST_SHA"
+  ) || exit 1
+
+  # Защита от ссылок на пути к целевой папке (не выходим за HOME и не трогаем ~/.hermes).
+  LINK_HIT="$(nomad_link_below "$HOME" "$NOMAD_ROOT")"
+  if [ -n "$LINK_HIT" ]; then
+    echo "ОШИБКА: на пути к $NOMAD_ROOT обнаружена символическая ссылка ($LINK_HIT) — fail-closed."
+    exit 1
+  fi
+
+  mkdir -p "$NOMAD_ROOT" "$CORE_DIR" "$PKG_DIR" "$HOME_ROOT" "$BIN_DIR/shim" "$TOOLS_DIR"
+  rm -rf "$CORE_DIR" "$PKG_DIR"
+  cp -R "$DARWIN_SRC/core" "$CORE_DIR"
+  cp -R "$DARWIN_SRC/package" "$PKG_DIR"
+  cp "$DARWIN_SRC/nomad-profile.requirements.txt" "$TOOLS_DIR/nomad-profile.requirements.txt"
+
+  UV_BIN="$(command -v uv || true)"
+  if [ -z "$UV_BIN" ] && [ -x "$HOME/.local/bin/uv" ]; then UV_BIN="$HOME/.local/bin/uv"; fi
+  if [ -z "$UV_BIN" ]; then
+    echo "ОШИБКА: uv не найден — без него невозможно собрать Python $PY_SERIES окружение Nomad."
+    exit 1
+  fi
+
+  echo "Настраиваю изолированный Python $PY_SERIES, зависимости и профиль Nomad (19 РФ MCP, 152-ФЗ)..."
+  UV_PROJECT_ENVIRONMENT="$VENV_DIR" UV_PYTHON_INSTALL_DIR="$TOOLS_DIR/python" \
+    "$UV_BIN" python install --no-bin --no-registry "$PY_SERIES"
+  (
+    cd "$CORE_DIR"
+    env -u VIRTUAL_ENV -u PYTHONPATH -u PYTHONHOME -u UV_PYTHON -u UV_PYTHON_PREFERENCE \
+      UV_PROJECT_ENVIRONMENT="$VENV_DIR" UV_PYTHON_INSTALL_DIR="$TOOLS_DIR/python" \
+      "$UV_BIN" sync --frozen --extra all --no-dev --managed-python --python "$PY_SERIES" --compile-bytecode
+  )
+  "$UV_BIN" pip install --python "$VENV_DIR/bin/python" --require-hashes --no-deps -r "$TOOLS_DIR/nomad-profile.requirements.txt"
+  HERMES_HOME="$HOME_ROOT" PYTHONUTF8=1 "$VENV_DIR/bin/python" -B "$CORE_DIR/scripts/assemble_nomad_clean_home.py" \
+    --package "$PKG_DIR" --home-root "$HOME_ROOT"
+
+  # Запись NOMADNET_CP_URL и ключа Nomad Cloud (если передан) в .env профиля.
+  ENV_FILE="$PROF_DIR/.env"
+  CP_URL="${HM_NOMAD_CLOUD_BASEURL:-https://cp.nomadnet.ai/v1}"
+  CP_ORIGIN="${CP_URL%/}"; CP_ORIGIN="${CP_ORIGIN%/v1}"
+  touch "$ENV_FILE"
+  if ! grep -q '^NOMADNET_CP_URL=' "$ENV_FILE" 2>/dev/null; then
+    printf 'NOMADNET_CP_URL=%s\n' "$CP_ORIGIN" >> "$ENV_FILE"
+  fi
+  if [ -n "${HM_NOMAD_CLOUD_KEY:-}" ]; then
+    case "$HM_NOMAD_CLOUD_KEY" in
+      nmd_*)
+        grep -v '^NOMADNET_API_KEY=' "$ENV_FILE" > "$ENV_FILE.tmp" 2>/dev/null || true
+        printf 'NOMADNET_API_KEY=%s\n' "$HM_NOMAD_CLOUD_KEY" >> "$ENV_FILE.tmp"
+        mv "$ENV_FILE.tmp" "$ENV_FILE"
+        ;;
+    esac
+  fi
+
+  cat > "$BIN_DIR/nomad" <<'NOMAD_SH'
+#!/bin/sh
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+NOMAD_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+export HERMES_HOME="$NOMAD_ROOT/home/profiles/nomad"
+export NOMAD_HOME="$NOMAD_ROOT/home/profiles/nomad"
+export HERMES_WEB_DIST="$NOMAD_ROOT/core/hermes_cli/web_dist"
+unset PYTHONPATH PYTHONHOME VIRTUAL_ENV
+export PATH="$NOMAD_ROOT/bin/shim:$NOMAD_ROOT/venv/bin:$PATH"
+if [ "${1:-}" = "dashboard" ]; then
+  add=1
+  for a in "$@"; do
+    case "$a" in -p*|-P*|--p*|register) add=0 ;; esac
+  done
+  if [ "$add" = "1" ]; then
+    exec "$NOMAD_ROOT/venv/bin/python" -m hermes_cli.main "$@" --port 9120
+  fi
+fi
+exec "$NOMAD_ROOT/venv/bin/python" -m hermes_cli.main "$@"
+NOMAD_SH
+  chmod 755 "$BIN_DIR/nomad"
+  ln -sf "$BIN_DIR/nomad" "$BIN_DIR/nmd"
+  cat > "$BIN_DIR/shim/hermes" <<'SHIM_SH'
+#!/bin/sh
+exec "$(dirname "$0")/../nomad" "$@"
+SHIM_SH
+  chmod 755 "$BIN_DIR/shim/hermes"
+  mkdir -p "$HOME/.local/bin"
+  ln -sf "$BIN_DIR/nmd" "$HOME/.local/bin/nmd"
+  nomad_hermes_alias_aside
+
+  "$BIN_DIR/nomad" config set plugins.load_timeout_seconds 120 >/dev/null 2>&1 || true
+  if ! "$BIN_DIR/nomad" nomad --help >/dev/null 2>&1; then
+    echo "ОШИБКА: проверка плагина Nomad Clean не прошла."
+    exit 1
+  fi
+  echo "OK: Nomad Clean v$NOMAD_VER установлен ($NOMAD_ROOT)"
+  echo "  Изолирован от Hermes (~/.hermes не затронут). Запуск: nmd или веб-панель nmd dashboard (127.0.0.1:9120)."
+  echo "HM-RECEIPT path $NOMAD_ROOT"
+  exit 0
+fi
+
 # 1. Источник Nomad — VENDOR-ONLY: ТОЛЬКО вшитый bundled vendor (HM_NOMAD_SRC с
 #    pyproject.toml; путь задаёт main из vendorRoot, не renderer). Клонирования НЕТ:
 #    ветка клонирования удалена целиком, и с ней ушла TOCTOU-P0 (Фаза 2, Codex round-7) —

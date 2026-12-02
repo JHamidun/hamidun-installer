@@ -24842,7 +24842,7 @@ ok('config.json в репозитории без сборочных маркер
     const gen = fs.readFileSync(T('regen-checksums.js'), 'utf8');
     const listed = (/for \(const rel of \[([^\]]+)\]/.exec(gen) || [])[1] || '';
     const rels = listed.split(',').map((x) => x.trim().replace(/^'|'$/g, '')).filter(Boolean);
-    assert(/path\.join\(VENDOR, 'apps'\)/.test(gen) && rels.length === 4 && rels.includes('nomad-profile.sha256'), 'генератор манифеста: apps + четыре файла: ' + rels.join(', '));
+    assert(/path\.join\(VENDOR, 'apps'\)/.test(gen) && rels.length === 6 && rels.includes('nomad-desktop.sha256') && rels.includes('nomad-darwin.sha256'), 'генератор манифеста: apps + шесть файлов: ' + rels.join(', '));
     const vpv = require(T('verify-packed-vendor.js'));
     for (const rel of rels.concat(['apps/x/y.exe'])) assert(vpv.HASHED_LOCATIONS.some((re) => re.test(rel)), 'verify-packed-vendor не ищет там, где генератор кладёт: ' + rel);
     assert(!vpv.HASHED_LOCATIONS.some((re) => re.test('config-pack/pyproject.toml')) && !vpv.HASHED_LOCATIONS.some((re) => re.test('nomad-src/skills/y/pyproject.toml')), 'и не ищет лишнего');
@@ -38912,23 +38912,22 @@ function Get-HmTouchupFilesOld {
     assert(/function runUninstallAll\(\)/.test(app), 'A27: обработчик runUninstallAll в app.js');
   });
 
-  ok('u15/Nomad v0.21.7 + A11 + nomad-profile + publish-dist: пин 8b251c6ba6, nomadnet-auto, tui_dist, nomad-profile, S3 extra_keys', () => {
+  ok('u15/Nomad Desktop v0.23.6 + A11 + nomad-desktop/nomad-darwin + publish-dist: nomadnet-auto, Certum EV, S3 extra_keys', () => {
     const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
     assert.strictEqual(cfg.nomad.cloud.defaultModel, 'nomadnet-auto', 'config.json: defaultModel = nomadnet-auto');
     const nkSrc = fs.readFileSync(path.join(ROOT, 'src', 'nomad-key.js'), 'utf8');
     assert(/cloud\.defaultModel \|\| 'nomadnet-auto'/.test(nkSrc), 'nomad-key.js: fallback = nomadnet-auto');
-    const fvPs = fs.readFileSync(path.join(ROOT, 'tools', 'fetch-vendor.ps1'), 'utf8');
-    const fvSh = fs.readFileSync(path.join(ROOT, 'tools', 'fetch-vendor-mac.sh'), 'utf8');
-    assert(/8b251c6ba64137476e96e77de39639eaf69c0afb/.test(fvPs) && /8b251c6ba64137476e96e77de39639eaf69c0afb/.test(fvSh), 'пин коммита 0.21.7 в обоих фетчерах');
-    assert(/nomad_cli\/tui_dist\/\.\*/.test(fvPs) && /nomad_cli\/tui_dist\/\*/.test(fvSh), 'A11: tui_dist помечен install-critical');
-    assert(/nomad-profile/.test(fvPs) && /nomad-profile/.test(fvSh), 'nomad-profile собирается в обоих фетчерах');
+    const vers = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'versions.json'), 'utf8'));
+    assert.strictEqual(vers.nomad.version, '0.23.6', 'versions.json: nomad = 0.23.6');
+    assert.strictEqual(vers.nomad.desktopApp, true, 'versions.json: nomad.desktopApp = true');
     const nPs = fs.readFileSync(path.join(ROOT, 'scripts', 'windows', 'nomad.ps1'), 'utf8');
     const nSh = fs.readFileSync(path.join(ROOT, 'scripts', 'macos', 'nomad.sh'), 'utf8');
-    assert(/HM_NOMAD_PROFILE/.test(nPs) && /HM_NOMAD_PROFILE/.test(nSh), 'nomad.ps1 и nomad.sh раскладывают профиль Nomad');
+    assert(/HM_NOMAD_DESKTOP/.test(nPs) && /Zhemal Khamidun/.test(nPs), 'nomad.ps1 ставит Nomad Desktop с проверкой подписи Certum EV');
+    assert(/HM_NOMAD_DARWIN/.test(nSh) && /nomad-darwin/.test(nSh), 'nomad.sh ставит Nomad Clean v0.23.6 из nomad-darwin');
     const pubV = fs.readFileSync(path.join(ROOT, 'tools', 'publish-vendor.py'), 'utf8');
-    assert(/\("nomad-profile", "nomad-profile", False\)/.test(pubV), 'publish-vendor.py включает nomad-profile');
+    assert(/\("nomad-desktop", "nomad-desktop", False\)/.test(pubV) && /\("nomad-darwin", "nomad-darwin", False\)/.test(pubV), 'publish-vendor.py включает nomad-desktop и nomad-darwin');
     const pushC = fs.readFileSync(path.join(ROOT, 'tools', 'push-component.py'), 'utf8');
-    assert(/"nomad-profile\/"/.test(pushC), 'push-component.py включает nomad-profile/ в CONTENT_TREES');
+    assert(/"nomad-desktop\/"/.test(pushC) && /"nomad-darwin\/"/.test(pushC), 'push-component.py включает nomad-desktop/ и nomad-darwin/ в CONTENT_TREES');
     const pubD = fs.readFileSync(path.join(ROOT, 'tools', 'publish-dist.py'), 'utf8');
     assert(/vibecoding\/downloads\/Hamidun-Setup-Windows-Lite\.exe/.test(pubD), 'publish-dist.py дублирует Windows Lite в vibecoding/downloads/');
   });

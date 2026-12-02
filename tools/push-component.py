@@ -119,6 +119,7 @@ def gated_files_map(zip_path: Path, platform):
     # невыводимый «рассинхрон», что уже был с JetBrainsMono. Манифест самого бандла
     # (<bundle>.sha256) лежит в КОРНЕ архива и под исключение не попадает.
     CONTENT_TREES = ("config-pack/", "npm-cache/", "pywheels/", "nomad-src/skills/", "nomad-profile/",
+                     "nomad-desktop/", "nomad-darwin/",
                      "hermes-bundle/", "openclaw-bundle/", "opencode-bundle/", "kimi-bundle/")
     gated = {}
     with zipfile.ZipFile(zip_path) as z:

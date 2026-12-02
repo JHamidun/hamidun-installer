@@ -90,14 +90,18 @@ function verifyRuntimeResources(resourcesDir) {
 const HASHED_LOCATIONS = [
   /^apps\//,
   /^course\/vibecoding-course\.zip$/,
+  /^nomad-desktop\.sha256$/,
+  /^nomad-darwin\.sha256$/,
   /^nomad-src\.sha256$/,
   /^nomad-profile\.sha256$/,
   /^nomad-src\/pyproject\.toml$/,
   /^(?:hermes|openclaw)-bundle\/(?:bundle-manifest\.json|SHA256SUMS)$/,
+  /^nomad-desktop\/(?:bundle-manifest\.json|app\/Nomad\.exe)$/,
+  /^nomad-darwin\/bundle-manifest\.json$/,
 ];
 const relOf = (dir, p) => path.relative(dir, p).split(path.sep).join('/');
 const isHashedLocation = (rel) => HASHED_LOCATIONS.some((re) => re.test(rel));
-const isRelKeyLocation = (rel) => /^(?:hermes|openclaw)-bundle\//.test(rel);
+const isRelKeyLocation = (rel) => /^(?:(?:hermes|openclaw)-bundle|nomad-desktop|nomad-darwin)\//.test(rel);
 
 function sha256(file) {
   const h = crypto.createHash('sha256');

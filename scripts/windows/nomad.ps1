@@ -457,6 +457,348 @@ function New-HmNomadBuildCopy {
 Update-Path
 $DRY = [bool]$env:HM_DRY_RUN
 
+# === Nomad Desktop v0.23.6 (нативное Electron-приложение + ядро Nomad Clean + 19 РФ MCP + 152-ФЗ) ===
+# Ставится в %LOCALAPPDATA%\Programs\Nomad с полной изоляцией от Hermes (%LOCALAPPDATA%\hermes, ~/.hermes).
+# Если в HM_VENDOR лежит nomad-desktop (подписанный Certum EV Nomad.exe + core + package), работает этот
+# основной путь; иначе управление уходит в прежнюю ветку nomad-src (совместимость со старыми фикстурами).
+$desktopSrc = if ($env:HM_NOMAD_DESKTOP) { $env:HM_NOMAD_DESKTOP }
+              elseif ($env:HM_VENDOR) { Join-Path $env:HM_VENDOR 'nomad-desktop' }
+              else { '' }
+if ($desktopSrc -and
+    (Test-Path -LiteralPath (Join-Path $desktopSrc 'app\Nomad.exe') -PathType Leaf) -and
+    (Test-Path -LiteralPath (Join-Path $desktopSrc 'core\pyproject.toml') -PathType Leaf) -and
+    (Test-Path -LiteralPath (Join-Path $desktopSrc 'package\distribution.yaml') -PathType Leaf)) {
+
+    $NOMAD_DESKTOP_VER = '0.23.6'
+    $PY_SERIES = '3.14'
+    $lad = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $env:USERPROFILE 'AppData\Local' }
+    $nomadRoot = (Join-Path $lad 'Programs\Nomad').TrimEnd('\')
+    $nomadExeTarget = Join-Path $nomadRoot 'Nomad.exe'
+    $coreDir = Join-Path $nomadRoot 'core'
+    $pkgDir = Join-Path $nomadRoot 'package'
+    $venvDir = Join-Path $nomadRoot 'venv'
+    $homeRoot = Join-Path $nomadRoot 'home'
+    $profDir = Join-Path $homeRoot 'profiles\nomad'
+    $binDir = Join-Path $nomadRoot 'bin'
+    $toolsDir = Join-Path $nomadRoot 'tools'
+    $venvPy = Join-Path $venvDir 'Scripts\python.exe'
+    Write-Host "Nomad Desktop v$NOMAD_DESKTOP_VER → $nomadRoot"
+
+    # 1. Fail-closed проверка целостности и цифровой подписи Certum EV ДО любого копирования.
+    $desktopManifest = $desktopSrc.TrimEnd('\') + '.sha256'
+    if (-not (Test-Path -LiteralPath $desktopManifest -PathType Leaf)) {
+        Write-Host "ОШИБКА: отсутствует манифест целостности $desktopManifest — установка Nomad Desktop прервана (fail-closed)."
+        exit 1
+    }
+    if (-not $DRY) {
+        Confirm-HmArtifact $desktopManifest
+        $bundleManifestPath = Join-Path $desktopSrc 'bundle-manifest.json'
+        $srcExe = Join-Path $desktopSrc 'app\Nomad.exe'
+        if (-not (Test-Path -LiteralPath $bundleManifestPath -PathType Leaf)) {
+            Write-Host "ОШИБКА: отсутствует $bundleManifestPath — установка Nomad Desktop прервана."
+            exit 1
+        }
+        $bm = Get-Content -LiteralPath $bundleManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($bm.version) { $NOMAD_DESKTOP_VER = [string]$bm.version }
+        if ($bm.pythonSeries) { $PY_SERIES = [string]$bm.pythonSeries }
+        $exeHash = (Get-FileHash -LiteralPath $srcExe -Algorithm SHA256).Hash.ToLower()
+        if (-not $bm.nomadExeSha256 -or $exeHash -ne ([string]$bm.nomadExeSha256).ToLower()) {
+            Write-Host "ОШИБКА: SHA-256 Nomad.exe ($exeHash) не совпал с bundle-manifest.json — файл повреждён или подменён."
+            exit 1
+        }
+        # Цифровая подпись Certum EV (CN=Zhemal Khamidun, Valid, корень цепочки в LocalMachine\Root).
+        $sig = Get-AuthenticodeSignature -LiteralPath $srcExe
+        $cn = ''
+        if ($sig -and $sig.SignerCertificate) {
+            try { $cn = [string]$sig.SignerCertificate.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false) } catch { $cn = '' }
+        }
+        $rootTrusted = $false
+        if ($sig -and $sig.Status -eq 'Valid' -and $sig.SignerCertificate -and $cn -eq 'Zhemal Khamidun') {
+            try {
+                $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
+                $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
+                $chain.ChainPolicy.VerificationFlags = [System.Security.Cryptography.X509Certificates.X509VerificationFlags]::IgnoreNotTimeValid
+                if ($chain.Build($sig.SignerCertificate) -and $chain.ChainElements.Count -gt 0) {
+                    $rootThumb = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate.Thumbprint
+                    $lmRoot = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine')
+                    $lmRoot.Open('ReadOnly')
+                    try {
+                        $rootTrusted = ($lmRoot.Certificates.Find([System.Security.Cryptography.X509Certificates.X509FindType]::FindByThumbprint, $rootThumb, $false).Count -gt 0)
+                    } finally { $lmRoot.Close() }
+                }
+            } catch { $rootTrusted = $false }
+        }
+        if (-not $rootTrusted) {
+            Write-Host "ОШИБКА: цифровая подпись Nomad.exe не подтверждена (Status=$($sig.Status), CN=$cn) — fail-closed."
+            exit 1
+        }
+        Write-Host "  Подпись Certum EV подтверждена: Nomad.exe (CN=$cn, sha256 $($exeHash.Substring(0,12))…)"
+        # Полная сверка дерева nomad-desktop по nomad-desktop.sha256.
+        $mLines = [IO.File]::ReadAllLines($desktopManifest) | Where-Object { $_.Trim() }
+        $expectedMap = @{}
+        foreach ($ml in $mLines) {
+            if ($ml -match '^([0-9a-fA-F]{64})\s+(.+)$') {
+                $expectedMap[$Matches[2].Trim()] = $Matches[1].ToLower()
+            } else {
+                Write-Host "ОШИБКА: повреждённая строка в nomad-desktop.sha256."
+                exit 1
+            }
+        }
+        $srcFull = (Get-Item -LiteralPath $desktopSrc -Force).FullName.TrimEnd('\')
+        $actualFiles = @(Get-ChildItem -LiteralPath $srcFull -Recurse -Force)
+        $actualCount = 0
+        foreach ($it in $actualFiles) {
+            if ([int]$it.Attributes -band [int][System.IO.FileAttributes]::ReparsePoint) {
+                Write-Host "ОШИБКА: внутри бандла nomad-desktop обнаружена символическая ссылка ($($it.FullName)) — fail-closed."
+                exit 1
+            }
+            if ($it.PSIsContainer) { continue }
+            $rel = $it.FullName.Substring($srcFull.Length + 1).Replace('\', '/')
+            if (-not $expectedMap.ContainsKey($rel)) {
+                Write-Host "ОШИБКА: лишний файл в бандле nomad-desktop: $rel"
+                exit 1
+            }
+            $got = (Get-FileHash -LiteralPath $it.FullName -Algorithm SHA256).Hash.ToLower()
+            if ($got -ne $expectedMap[$rel]) {
+                Write-Host "ОШИБКА: SHA-256 не совпал для $rel в nomad-desktop — бандл повреждён."
+                exit 1
+            }
+            $actualCount++
+        }
+        if ($actualCount -ne $expectedMap.Count) {
+            Write-Host "ОШИБКА: неполный бандл nomad-desktop (файлов $actualCount вместо $($expectedMap.Count))."
+            exit 1
+        }
+        Write-Host "  Целостность дерева nomad-desktop подтверждена ($actualCount файлов)."
+    }
+
+    if ($DRY) {
+        Write-Host "  [dry-run] WOULD: проверить подпись Certum EV Nomad.exe и манифест nomad-desktop.sha256"
+        Write-Host "  [dry-run] WOULD: установить Nomad Desktop v$NOMAD_DESKTOP_VER в $nomadRoot (изолированно от %LOCALAPPDATA%\hermes)"
+        Write-Host "  [dry-run] WOULD: развернуть Python $PY_SERIES через uv sync --frozen (от имени пользователя), собрать профиль 19 РФ MCP + 152-ФЗ"
+        Write-Host "  [dry-run] WOULD: создать ярлыки Nomad.lnk на Рабочем столе и в меню Пуск, добавить $binDir в PATH"
+        Write-Host "[dry-run] Nomad Desktop preview завершён."
+        exit 0
+    }
+
+    # 2. Защита от symlink/junction: целевой каталог обязан лежать физически внутри профиля.
+    $anchor = Get-HmTrustAnchor -Path $nomadRoot
+    foreach ($dCheck in @($nomadRoot, $coreDir, $pkgDir, $homeRoot, $binDir, $toolsDir)) {
+        $pPin = Open-HmPinnedDir -Dir $dCheck -Anchor $anchor
+        $pPin.Stream.Dispose()
+    }
+
+    # 3. Остановить только процессы из ЭТОЙ же папки Nomad (чужие и Hermes не трогаем).
+    $nomadPrefix = $nomadRoot + '\'
+    $runningNomad = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        $_.ExecutablePath -and $_.ExecutablePath.StartsWith($nomadPrefix, [StringComparison]::OrdinalIgnoreCase) })
+    foreach ($rp in $runningNomad) {
+        Write-Host "  Останавливаю прежний процесс Nomad Desktop (pid $($rp.ProcessId))..."
+        & taskkill /PID $rp.ProcessId /T /F 2>$null | Out-Null
+    }
+    $global:LASTEXITCODE = 0
+
+    # 4. Копирование Electron-приложения, ядра и пакета оверлея.
+    Write-Host "Копирую приложение Nomad Desktop v$NOMAD_DESKTOP_VER и ядро в $nomadRoot..."
+    foreach ($pair in @(
+        @((Join-Path $desktopSrc 'app'), $nomadRoot),
+        @((Join-Path $desktopSrc 'core'), $coreDir),
+        @((Join-Path $desktopSrc 'package'), $pkgDir)
+    )) {
+        & robocopy $pair[0] $pair[1] /E /R:2 /W:1 /MT:8 /NFL /NDL /NJH /NJS /NP | Out-Null
+        $rc = $LASTEXITCODE
+        $global:LASTEXITCODE = 0
+        if ($rc -ge 8) {
+            Write-Host "ОШИБКА: копирование $($pair[0]) → $($pair[1]) не удалось (robocopy код $rc)."
+            exit 1
+        }
+    }
+    Copy-Item -LiteralPath (Join-Path $desktopSrc 'nomad-profile.requirements.txt') -Destination (Join-Path $toolsDir 'nomad-profile.requirements.txt') -Force
+
+    # 5. Находим проверенный uv.exe.
+    $uvExe = ''
+    $vendorUv = if ($env:HM_VENDOR) { Join-Path $env:HM_VENDOR 'apps\uv\uv.exe' } else { '' }
+    if ($vendorUv -and (Test-Path -LiteralPath $vendorUv -PathType Leaf)) {
+        Confirm-HmArtifact $vendorUv
+        $uvExe = $vendorUv
+    } else {
+        foreach ($cand in @((Join-Path $lad 'Programs\uv\uv.exe'), (Join-Path $env:USERPROFILE '.local\bin\uv.exe'))) {
+            if (Test-Path -LiteralPath $cand -PathType Leaf) { $uvExe = $cand; break }
+        }
+        if (-not $uvExe) {
+            $uvCmd = Get-Command uv -ErrorAction SilentlyContinue
+            if ($uvCmd) { $uvExe = $uvCmd.Source }
+        }
+    }
+    if (-not $uvExe) {
+        Write-Host "ОШИБКА: uv.exe не найден — без него невозможно развернуть окружение Python $PY_SERIES для Nomad Desktop."
+        exit 1
+    }
+
+    # 6. Python 3.14 + uv sync --frozen + PyYAML --require-hashes + сборка профиля (ДЕ-ЭЛЕВИРОВАННО под админом!).
+    Write-Host "Настраиваю изолированный Python $PY_SERIES, зависимости и профиль Nomad (19 РФ MCP, 152-ФЗ)..."
+    $setupScript = Join-Path $toolsDir 'setup-nomad-desktop.ps1'
+    $setupBody = @'
+param([string]$NomadRoot, [string]$UvExe, [string]$PySeries)
+$ErrorActionPreference = 'Continue'
+$coreDir = Join-Path $NomadRoot 'core'
+$pkgDir = Join-Path $NomadRoot 'package'
+$venvDir = Join-Path $NomadRoot 'venv'
+$homeRoot = Join-Path $NomadRoot 'home'
+$profDir = Join-Path $homeRoot 'profiles\nomad'
+$toolsDir = Join-Path $NomadRoot 'tools'
+$venvPy = Join-Path $venvDir 'Scripts\python.exe'
+$reqFile = Join-Path $toolsDir 'nomad-profile.requirements.txt'
+$env:UV_PROJECT_ENVIRONMENT = $venvDir
+$env:UV_PYTHON_INSTALL_DIR = Join-Path $toolsDir 'python'
+$env:UV_LINK_MODE = 'copy'
+foreach ($n in @('VIRTUAL_ENV', 'PYTHONPATH', 'PYTHONHOME', 'UV_PYTHON', 'UV_PYTHON_PREFERENCE')) {
+    Remove-Item "Env:\$n" -ErrorAction SilentlyContinue
+}
+& $UvExe python install --no-bin --no-registry $PySeries
+if ($LASTEXITCODE -ne 0) { Write-Host "ОШИБКА: uv python install $PySeries (код $LASTEXITCODE)"; exit 1 }
+Push-Location $coreDir
+try {
+    & $UvExe sync --frozen --extra all --no-dev --managed-python --python $PySeries --compile-bytecode
+    $rc = $LASTEXITCODE
+} finally { Pop-Location }
+if ($rc -ne 0) { Write-Host "ОШИБКА: uv sync --frozen (код $rc)"; exit 1 }
+& $UvExe pip install --python $venvPy --require-hashes --no-deps -r $reqFile
+if ($LASTEXITCODE -ne 0) { Write-Host "ОШИБКА: uv pip install pyyaml (код $LASTEXITCODE)"; exit 1 }
+$oldCfg = Join-Path $profDir 'config.yaml'
+if (Test-Path -LiteralPath $oldCfg) {
+    $bakDir = Join-Path $profDir 'backups'
+    New-Item -ItemType Directory -Force -Path $bakDir | Out-Null
+    Copy-Item -LiteralPath $oldCfg -Destination (Join-Path $bakDir ('config.yaml.before-setup-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))) -Force
+}
+$env:HERMES_HOME = $homeRoot
+$env:PYTHONUTF8 = '1'
+$env:PYTHONIOENCODING = 'utf-8'
+& $venvPy -B (Join-Path $coreDir 'scripts\assemble_nomad_clean_home.py') --package $pkgDir --home-root $homeRoot
+if ($LASTEXITCODE -ne 0) { Write-Host "ОШИБКА: assemble_nomad_clean_home.py (код $LASTEXITCODE)"; exit 1 }
+& $venvPy -m compileall -q -j 0 -x '[\\/](optional-skills|skills|ui-tui|web|scripts|plugin-catalog|node_modules)[\\/]' $coreDir 2>&1 | Out-Null
+& $venvPy -m compileall -q -j 0 (Join-Path $profDir 'plugins') (Join-Path $profDir 'hooks') 2>&1 | Out-Null
+exit 0
+'@
+    [IO.File]::WriteAllText($setupScript, $setupBody, (New-Object Text.UTF8Encoding $true))
+    $psExe = Join-Path (if ($env:SystemRoot) { $env:SystemRoot } else { 'C:\Windows' }) 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $setupArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $setupScript, '-NomadRoot', $nomadRoot, '-UvExe', $uvExe, '-PySeries', $PY_SERIES)
+    if ($nomadElevated) {
+        $setupRc = Invoke-HmNomadAsUser -Exe $psExe -ToolArgs $setupArgs -Label 'nomad-desktop-setup' -TimeoutSec 3600
+        if ($null -eq $setupRc -or $setupRc -ne 0) {
+            Write-Host "ОШИБКА: настройка окружения Nomad Desktop от имени пользователя не завершилась (код $setupRc)."
+            exit 1
+        }
+    } else {
+        & $psExe @setupArgs
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "ОШИБКА: настройка окружения Nomad Desktop не завершилась (код $LASTEXITCODE)."
+            exit 1
+        }
+    }
+
+    # 7. Запись NOMADNET_CP_URL и ключа Nomad Cloud (если передан из визарда) в .env профиля.
+    $envFile = Join-Path $profDir '.env'
+    $cloudUrl = if ($env:HM_NOMAD_CLOUD_BASEURL) { ($env:HM_NOMAD_CLOUD_BASEURL).Trim() } else { 'https://cp.nomadnet.ai/v1' }
+    $cpOrigin = ($cloudUrl -replace '/+$', '') -replace '(?i)/v1$', ''
+    $envLines = New-Object System.Collections.Generic.List[string]
+    if (Test-Path -LiteralPath $envFile) { foreach ($l in [IO.File]::ReadAllLines($envFile)) { $envLines.Add($l) } }
+    $upsertEnv = {
+        param([string]$Key, [string]$Val, [bool]$OnlyIfEmpty)
+        $rx = '^\s*' + [regex]::Escape($Key) + '\s*=(.*)$'
+        for ($i = 0; $i -lt $envLines.Count; $i++) {
+            if ($envLines[$i] -match $rx) {
+                if ($OnlyIfEmpty -and $Matches[1].Trim().Trim('"').Trim("'")) { return }
+                $envLines[$i] = "$Key=$Val"
+                return
+            }
+        }
+        $envLines.Add("$Key=$Val")
+    }
+    if ($cpOrigin -match '^https://[A-Za-z0-9.-]+(:\d+)?$') { & $upsertEnv 'NOMADNET_CP_URL' $cpOrigin $true }
+    $cloudKey = if ($env:HM_NOMAD_CLOUD_KEY) { ($env:HM_NOMAD_CLOUD_KEY).Trim() } else { '' }
+    if ($cloudKey -match '^nmd_[0-9A-Za-z]+_[A-Za-z0-9_-]+$') {
+        & $upsertEnv 'NOMADNET_API_KEY' $cloudKey $false
+        Write-Host "OK: ключ Nomad Cloud записан в профиль Nomad Desktop (.env)."
+    }
+    Write-HmUserFile -Path $envFile -Content (($envLines -join "`n") + "`n") -Anchor $anchor
+
+    # 8. Изолированные CLI-команды nomad.cmd / nmd.cmd + приватный bin\shim\hermes.cmd (НЕ глобальный hermes!).
+    $shimDir = Join-Path $binDir 'shim'
+    $pShim = Open-HmPinnedDir -Dir $shimDir -Anchor $anchor
+    $pShim.Stream.Dispose()
+    $nl = "`r`n"
+    $nomadCmd = '@echo off' + $nl +
+        'setlocal' + $nl +
+        'for %%I in ("%~dp0..") do set "NOMAD_ROOT=%%~fI"' + $nl +
+        'set "HERMES_HOME=%NOMAD_ROOT%\home\profiles\nomad"' + $nl +
+        'set "NOMAD_HOME=%NOMAD_ROOT%\home\profiles\nomad"' + $nl +
+        'set "HERMES_WEB_DIST=%NOMAD_ROOT%\core\hermes_cli\web_dist"' + $nl +
+        'set "PYTHONPATH="' + $nl +
+        'set "PYTHONHOME="' + $nl +
+        'set "VIRTUAL_ENV="' + $nl +
+        'set "PATH=%NOMAD_ROOT%\bin\shim;%NOMAD_ROOT%\venv\Scripts;%PATH%"' + $nl +
+        '"%NOMAD_ROOT%\venv\Scripts\python.exe" -m hermes_cli.main %*' + $nl +
+        'exit /b %ERRORLEVEL%' + $nl
+    $aliasCmd = '@echo off' + $nl + 'call "%~dp0nomad.cmd" %*' + $nl + 'exit /b %ERRORLEVEL%' + $nl
+    $shimCmd = '@echo off' + $nl + 'call "%~dp0..\nomad.cmd" %*' + $nl + 'exit /b %ERRORLEVEL%' + $nl
+    [IO.File]::WriteAllText((Join-Path $binDir 'nomad.cmd'), $nomadCmd, [Text.Encoding]::ASCII)
+    [IO.File]::WriteAllText((Join-Path $binDir 'nmd.cmd'), $aliasCmd, [Text.Encoding]::ASCII)
+    [IO.File]::WriteAllText((Join-Path $shimDir 'hermes.cmd'), $shimCmd, [Text.Encoding]::ASCII)
+    [void](Add-HmUserPath -Dir $binDir -Prepend)
+
+    # Убрать старый ярлык hermes -> Nomad, если остался от прошлых версий.
+    if (Get-Command Move-HmNomadHermesAliasAside -ErrorAction SilentlyContinue) { Move-HmNomadHermesAliasAside }
+
+    # 9. Ярлыки на Рабочий стол и в меню Пуск → настоящее окно Nomad.exe (через защищённые Get-HmSafeShellFolder + New-HmShortcutFile).
+    if (-not $TEST) {
+        try {
+            $profRootLnk = Get-HmProfileRoot
+            foreach ($kind in @('Desktop', 'Programs')) {
+                $lnkDir = Get-HmSafeShellFolder -Kind $kind -ProfileDir $profRootLnk
+                if ($lnkDir) {
+                    $lnkPath = New-HmShortcutFile -Dir $lnkDir -Name 'Nomad.lnk' -ProfileDir $profRootLnk -Replace -Fill {
+                        param($sc)
+                        $sc.TargetPath = $nomadExeTarget
+                        $sc.WorkingDirectory = $nomadRoot
+                        $sc.IconLocation = "$nomadExeTarget,0"
+                        $sc.Description = "Nomad Desktop v$NOMAD_DESKTOP_VER"
+                    }
+                    Write-Host "  Ярлык создан: $lnkPath"
+                }
+            }
+        } catch {
+            Write-Host "  [warn] ярлык Nomad.lnk не создан ($($_.Exception.Message)) — запускай напрямую: $nomadExeTarget"
+        }
+    }
+
+    # 10. Увеличение таймаута плагина + финальная проверка запуска.
+    $launcher = Join-Path $binDir 'nomad.cmd'
+    if ($nomadElevated) {
+        [void](Invoke-HmNomadAsUser -Exe $launcher -ToolArgs @('config', 'set', 'plugins.load_timeout_seconds', '120') -Label 'nomad-timeout' -TimeoutSec 120)
+        $chkRc = Invoke-HmNomadAsUser -Exe $launcher -ToolArgs @('nomad', '--help') -Label 'nomad-verify' -TimeoutSec 180
+        if ($null -eq $chkRc -or $chkRc -ne 0) {
+            Write-Host "ОШИБКА: проверка плагина Nomad Desktop не прошла (код $chkRc)."
+            exit 1
+        }
+    } else {
+        & $launcher config set plugins.load_timeout_seconds 120 2>&1 | Out-Null
+        & $launcher nomad --help 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "ОШИБКА: проверка плагина Nomad Desktop не прошла (код $LASTEXITCODE)."
+            exit 1
+        }
+    }
+    if (-not (Test-Path -LiteralPath $nomadExeTarget -PathType Leaf)) {
+        Write-Host "ОШИБКА: $nomadExeTarget не найден после установки."
+        exit 1
+    }
+    Write-Host "OK: Nomad Desktop v$NOMAD_DESKTOP_VER установлен ($nomadExeTarget)"
+    Write-Host "  Изолирован от Hermes (%LOCALAPPDATA%\hermes не затронут). Запуск: ярлык Nomad на Рабочем столе или команда nmd."
+    Write-Host "HM-RECEIPT path $nomadRoot"
+    exit 0
+}
+
 # GUARD (Codex P0): не перезаписываем ЧУЖОЙ uv-tool/шимы. Если uv-tool nomad-agent ИЛИ
 # команды nmd/nomad-agent/nomad-acp (entrypoints агента) уже существуют — НЕ ставим поверх
 # (без принудительной перезаписи): осознанный skip (exit 120). Клонирования нет вовсе.

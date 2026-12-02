@@ -17,8 +17,11 @@
     "mascot": "0.9.1"
   },
   "nomad": {
-    "version": "0.21.7",
-    "commit": "8b251c6ba64137476e96e77de39639eaf69c0afb",
+    "version": "0.23.6",
+    "displayVersion": "0.23.6+2",
+    "commit": "3d4cccc6f0e3692d45bb724814f8d8fdb9c428dc",
+    "desktopApp": true,
+    "python": "3.14",
     "cloudApi": "https://cp.nomadnet.ai/v1"
   },
   "hermes": {

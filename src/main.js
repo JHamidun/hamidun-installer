@@ -870,7 +870,7 @@ const COMPONENT_VENDOR_ARTIFACT = {
   claude: 'npm-cache',
   uv: 'apps/uv',
   mascot: 'apps/claude-mascot',
-  nomad: 'nomad-src',
+  nomad: IS_WIN ? 'nomad-desktop' : 'nomad-darwin',
   config: 'config-pack',
   // NB: ключа 'playwright-browsers' здесь НЕТ намеренно — карта ключуется по id
   // КОМПОНЕНТА (components.json), а компонента с таким id не существует: браузеры
@@ -1344,6 +1344,8 @@ ipcMain.handle('run-component', async (_evt, payload) => {
   childEnv.HM_AGENT_DIR = path.join(resourceRoot(), 'agent');
   childEnv.HM_NOMAD_SRC = vendorPick('nomad-src');
   childEnv.HM_NOMAD_PROFILE = vendorPick('nomad-profile');
+  childEnv.HM_NOMAD_DESKTOP = vendorPick('nomad-desktop');
+  childEnv.HM_NOMAD_DARWIN = vendorPick('nomad-darwin');
   childEnv.HM_ASSETS = path.join(resourceRoot(), 'assets');
   // Секрет подписи маяка завершения курса — ТОЛЬКО из вшитого config.json, тем же
   // паттерном, что HM_VENDOR. Через renderer его пускать нельзя: renderer работает
@@ -3352,20 +3354,19 @@ function detectComponents() {
         return true;
       } catch (e) { return false; }
     };
+    const desktopExe = IS_WIN
+      ? path.join(winLocalAppData(), 'Programs', 'Nomad', 'Nomad.exe')
+      : path.join(home, 'Library', 'Application Support', 'Nomad', 'bin', 'nmd');
+    const desktopCli = IS_WIN
+      ? path.join(winLocalAppData(), 'Programs', 'Nomad', 'bin', 'nmd.cmd')
+      : path.join(home, 'Library', 'Application Support', 'Nomad', 'bin', 'nmd');
+    const hasDesktop = runnable(desktopExe);
     const shimDir = path.join(home, '.local', 'bin');
     const binHit = resolveExecutable(
       IS_WIN ? ['nmd.exe', 'nmd', 'nomad-agent.exe', 'nomad-agent', 'nomad-acp.exe', 'nomad-acp']
              : ['nmd', 'nomad-agent', 'nomad-acp'],
       [shimDir]);
     const bin = runnable(binHit) ? binHit : '';
-    // P1-4: uv-тул называется по pyproject [project].name = nomad-agent.
-    // Проверяем НЕ сам каталог тула, а entrypoint внутри него. Порядок, в котором
-    // работает `uv tool install` (проверено запуском вшитого uv): каталог venv
-    // создаётся ПЕРВЫМ, исполняемые файлы кладутся ПОСЛЕДНИМИ. Значит закрытое
-    // посреди установки окно оставляет ровно тот каталог, который прежняя проверка
-    // считала успехом: детекция рапортовала «Nomad уже установлен», повторный
-    // запуск шаг пропускал — и человек навсегда оставался без агента при зелёной
-    // галке. Имена entrypoint'ов — из [project.scripts] пакета.
     const uvToolDirs = IS_WIN
       ? [path.join(process.env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'uv', 'tools', 'nomad-agent'),
          path.join(home, '.local', 'share', 'uv', 'tools', 'nomad-agent')]
@@ -3377,9 +3378,21 @@ function detectComponents() {
       }
     }
     const uvTools = uvToolEntries.find(runnable) || '';
-    const targetNomadBin = bin || uvTools;
-    const nomadVer = targetNomadBin ? probeVersion(targetNomadBin, ['--version'], /(\d+\.\d+\.\d+)/) : '';
-    out.nomad = { installed: !!targetNomadBin, detectedVersion: nomadVer };
+    const targetNomadBin = (hasDesktop && runnable(desktopCli) ? desktopCli : '') || bin || uvTools;
+    let nomadVer = '';
+    if (hasDesktop) {
+      try {
+        const stampFile = IS_WIN
+          ? path.join(winLocalAppData(), 'Programs', 'Nomad', 'core', 'install-stamp.json')
+          : path.join(home, 'Library', 'Application Support', 'Nomad', 'core', 'install-stamp.json');
+        const st = JSON.parse(fs.readFileSync(stampFile, 'utf8'));
+        if (st && st.baseVersion) nomadVer = String(st.baseVersion);
+      } catch (e) {}
+    }
+    if (!nomadVer && targetNomadBin) {
+      nomadVer = probeVersion(targetNomadBin, ['--version'], /(\d+\.\d+\.\d+)/);
+    }
+    out.nomad = { installed: !!(hasDesktop || targetNomadBin), detectedVersion: nomadVer };
   }
   // uv
   {

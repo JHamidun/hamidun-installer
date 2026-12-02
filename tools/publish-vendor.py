@@ -83,17 +83,14 @@ COMPONENTS = {
     # (авто-remote по id) и упрётся в «нет сборки для платформы», если darwin-записи нет.
     # Значит win32 и darwin публикуются ПАРОЙ (darwin — на маке, из apps/handy-macos-*.dmg).
     "handy":  {"kind": "single", "src": "apps/handy-setup.exe",  "prefix": "apps",              "name": "Handy (голосовой ввод)"},
-    # nomad — составной: дерево + манифест целостности (nomad.ps1 верифицирует его
-    # fail-closed перед uv tool install). nomad-src.sha256 генерит fetch-vendor.ps1 —
-    # публиковать nomad ТОЛЬКО после свежего fetch:vendor (иначе required-part упадёт).
-    # nomad-profile.sha256 (манифест профиля, тот же рецепт Get-HmTreeSha256) едет рядом с
-    # профилем: в офлайн-сборке он лежит в vendor\ около nomad-profile, в lite без него
-    # проверять профиль было бы нечем — раскладка докачки обязана повторять vendor 1:1.
-    "nomad":  {"kind": "staged", "parts": [("nomad-src", "nomad-src"),
-                                           ("nomad-src.sha256", "nomad-src.sha256"),
-                                           ("nomad-profile", "nomad-profile", False),
-                                           ("nomad-profile.sha256", "nomad-profile.sha256", False)],
-               "name": "Nomad (source + integrity manifest)"},
+    # nomad — нативный десктоп Nomad Desktop v0.23.6 (Electron Nomad.exe с подписью Certum EV +
+    # ядро Nomad Clean + 19 РФ MCP + 152-ФЗ DLP) и его полный SHA-256 манифест дерева.
+    # Собирается tools/build-nomad-desktop.py; optional+require_dir: если локально не развёрнут,
+    # публикация пропускает nomad (запись в реестре сохраняется, как у hermes/openclaw).
+    "nomad":  {"kind": "staged", "optional": True, "require_dir": "nomad-desktop",
+               "parts": [("nomad-desktop", "nomad-desktop", False),
+                         ("nomad-desktop.sha256", "nomad-desktop.sha256", False)],
+               "name": "Nomad Desktop v0.23.6 (Electron app + core + 19 RU MCPs + 152-FZ)"},
     "config": {"kind": "single", "src": "config-pack",           "prefix": "config-pack",       "name": "Claude config pack"},
     # playwright-browsers НЕ публикуем: компонента с таким id нет в components.json, а
     # loadRemoteMaps (main.js) выводит remote строго по id компонентов — запись реестра была
@@ -171,15 +168,14 @@ COMPONENTS_DARWIN = {
     "cursor": {"kind": "single", "src": "apps/cursor.dmg", "prefix": "apps",              "name": "Cursor (macOS dmg)"},
     "claude": {"kind": "single", "src": "npm-cache",       "prefix": "npm-cache",         "name": "Claude Code CLI (npm-cache)"},
     "mascot": {"kind": "single", "src": "apps/claude-mascot", "prefix": "apps/claude-mascot", "name": "Claude Mascot (macOS)"},
-    # nomad — как на Windows: дерево + манифест целостности (nomad.sh верифицирует
-    # fail-closed ДО uv tool install). nomad-src.sha256 генерит fetch-vendor-mac.sh —
-    # публиковать ТОЛЬКО после свежего фетча, иначе обязательная часть отсутствует.
-    # nomad-profile.sha256 — тоже из fetch-vendor-mac.sh (hm_tree_sha256 профиля).
-    "nomad":  {"kind": "staged", "parts": [("nomad-src", "nomad-src"),
-                                           ("nomad-src.sha256", "nomad-src.sha256"),
-                                           ("nomad-profile", "nomad-profile", False),
-                                           ("nomad-profile.sha256", "nomad-profile.sha256", False)],
-               "name": "Nomad (source + integrity manifest)"},
+    # nomad (macOS) — Nomad Clean v0.23.6 (ядро + веб-панель + 19 РФ MCP + 152-ФЗ) и его
+    # SHA-256 манифест дерева. Публикуется в S3/YCloud парой с win32 из build-nomad-desktop.py;
+    # optional+require_dir позволяет build-mac-lite.yml на GitHub Actions не падать из-за отсутствия
+    # локального D:\Nomad на раннере, сохраняя уже опубликованную darwin-запись в реестре.
+    "nomad":  {"kind": "staged", "optional": True, "require_dir": "nomad-darwin",
+               "parts": [("nomad-darwin", "nomad-darwin", False),
+                         ("nomad-darwin.sha256", "nomad-darwin.sha256", False)],
+               "name": "Nomad Clean v0.23.6 (macOS core + web UI + 19 RU MCPs + 152-FZ)"},
     "config": {"kind": "single", "src": "config-pack",     "prefix": "config-pack",       "name": "Claude config pack"},
     # handy: пара к win32-записи. Записи здесь не было вовсе — при том что win-карта
     # прямо предписывает публиковать обе платформы ПАРОЙ, а components.json показывает
