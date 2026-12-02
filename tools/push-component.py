@@ -169,6 +169,12 @@ def _is_link(path):
 def checked_source(path, *, root=None):
     """Inspect the original spelling, including ancestors such as link/../file."""
     raw = Path.cwd() / path
+    if sys.platform == "darwin":
+        raw_s = str(raw)
+        for sys_link, sys_real in (("/var", "/private/var"), ("/tmp", "/private/tmp"), ("/etc", "/private/etc")):
+            if raw_s == sys_link or raw_s.startswith(sys_link + "/"):
+                raw = Path(sys_real + raw_s[len(sys_link):])
+                break
     for part in (*reversed(raw.parents), raw):
         if _is_link(part):
             raise ValueError(f"symlink/reparse point in source: {part}")
