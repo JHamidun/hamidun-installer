@@ -5,6 +5,9 @@
 # Кроссплатформенные текстовые файлы — LF (bridge_agent.py и пр. бегут на mac).
 *.py text eol=lf
 *.js text eol=lf
+# ESM-рантаймы AI DriverPack (deepseek/kimi/ai-memory) запускаются на macOS через shebang
+# `#!/usr/bin/env node` — CRLF превратил бы его в `node\r` («No such file or directory»).
+*.mjs text eol=lf
 *.json text eol=lf
 *.txt text eol=lf
 *.plist text eol=lf

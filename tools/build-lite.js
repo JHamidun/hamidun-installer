@@ -10,6 +10,10 @@
  *   • vendor-lite/ (ТОЛЬКО uv + course + checksums, ~26МБ win / ~40МБ mac) вместо полного
  *     vendor (2.5ГБ win / 2.7ГБ mac) — иначе extraResources.from=vendor молча вшил бы всё с диска;
  *   • fetch:vendor и fetch:config НЕ запускаются — тяжёлое и конфиг стримятся с S3;
+ *   • секрет подписи маяка курса штампуется ЗДЕСЬ ЖЕ (как beacon:stamp в dist/dist:win/dist:mac),
+ *     а не отдельным шагом, о котором легко забыть; config.json возвращается к исходному в finally;
+ *   • офлайн-бандлы AI DriverPack (hermes/openclaw/opencode/kimi) проверяются картой докачки
+ *     своей платформы (assertLiteBundleRemoteMap) — запись только под чужую ОС стопорит сборку;
  *   • size-assert итогового артефакта — страховка от случайного вшивания vendor.
  *
  * macOS-специфика — ЧИТАТЬ ДО ПРАВОК:
@@ -57,6 +61,20 @@ const LITE_KEEP_MAC = [
   ['apps/uv-macos-*.tar.gz',            'apps'],
   ['course/vibecoding-course.zip',      'course/vibecoding-course.zip'],
   ['licenses',                          'licenses',               true],
+];
+
+// Офлайн-бандлы AI DriverPack, которые в lite едут remote-компонентами (tools/publish-vendor.py,
+// BUNDLES): remoteId == id компонента, архив несёт vendor/<bundle>/ под тем же префиксом.
+// В lite main.js (loadRemoteMaps) делает компонент удалённым по ОДНОМУ наличию remoteId в реестре —
+// без учёта платформы. Значит запись только для win32 превращает «Hermes» на маке в удалённый
+// компонент без сборки под darwin, и у человека шаг падает «нет сборки для платформы». Карта ниже
+// проверяется до сборки (assertLiteBundleRemoteMap): пара есть — компонент докачивается; записи нет
+// вовсе — скрипт идёт своим онлайн-путём; запись только чужой платформы — стоп.
+const LITE_OPTIONAL_REMOTE = [
+  { id: 'hermes',       bundle: 'hermes-bundle' },
+  { id: 'openclaw',     bundle: 'openclaw-bundle' },
+  { id: 'opencode',     bundle: 'opencode-bundle' },
+  { id: 'kimi-harness', bundle: 'kimi-bundle' },
 ];
 
 // Профиль целевой платформы: что вшиваем, чем собираем, как называем и какой потолок.
@@ -270,6 +288,87 @@ function assertRegistryMatchesChecksums(platform) {
   console.log(`[build-lite] реестр докачки (${platform}, записей: ${entries}) сверен с вшитым checksums.json: ${checked} файл(ов) совпало.`);
 }
 
+// Remote-карта офлайн-бандлов (hermes/openclaw/opencode/kimi) для ЭТОЙ платформы. Печатает, что
+// докачивается и откуда, и останавливает сборку на записи «только для другой платформы» (см.
+// LITE_OPTIONAL_REMOTE). Осознанный обход — HM_LITE_ALLOW_PARTIAL_REMOTE=1 (громко в журнале).
+function assertLiteBundleRemoteMap(platform) {
+  const reg = JSON.parse(fs.readFileSync(path.join(ROOT, 'remote-components.json'), 'utf8'));
+  let comps = new Map();
+  try {
+    const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'components.json'), 'utf8'));
+    for (const g of (data.groups || [])) for (const c of (g.components || [])) if (c && c.id) comps.set(c.id, c);
+  } catch (e) { comps = new Map(); }
+  const problems = [];
+  console.log(`[build-lite] офлайн-бандлы AI DriverPack в lite (${platform}):`);
+  for (const { id, bundle } of LITE_OPTIONAL_REMOTE) {
+    const all = (reg.components || []).filter((e) => e && e.remoteId === id);
+    const mine = all.find((e) => e.platform === platform);
+    const comp = comps.get(id);
+    const declaredHere = !!comp && (!Array.isArray(comp.platforms) || comp.platforms.includes(platform));
+    if (mine) {
+      const why = [];
+      if (!/^[0-9a-f]{64}$/i.test(String(mine.sha256 || ''))) why.push('нет валидного sha256');
+      const urls = (mine.mirrors || []).map((m) => m && m.url).filter((u) => /^https:\/\//.test(String(u || '')));
+      if (!urls.length) why.push('нет ни одного https-зеркала');
+      const rel = String(mine.installRelPath || '');
+      if (!rel || !fs.existsSync(path.join(ROOT, rel))) why.push(`нет install-скрипта ${rel || '(installRelPath пуст)'}`);
+      if (why.length) {
+        problems.push(`${id}: запись реестра для ${platform} негодна — ${why.join('; ')}. ` +
+          `Перепубликуй: python tools/publish-vendor.py --platform ${platform} --only ${id}`);
+        continue;
+      }
+      console.log(`  ${id} → докачка ${bundle}/ (${(Number(mine.sizeBytes || 0) / 1048576).toFixed(1)} МБ, зеркал: ${urls.length})` +
+        (comp ? '' : ' — ВНИМАНИЕ: компонента нет в components.json, в интерфейсе его не выбрать'));
+    } else if (all.length && declaredHere) {
+      problems.push(`${id}: в реестре только ${all.map((e) => e.platform || '?').join(', ')} — в lite на ${platform} ` +
+        `компонент станет удалённым (авто-remote по id) и упадёт «нет сборки для платформы». Опубликуй пару: ` +
+        `python tools/publish-vendor.py --platform ${platform} --only ${id}`);
+    } else {
+      console.log(`  ${id}: в реестре нет — ${declaredHere ? 'ставится своим онлайн-путём скрипта' : 'компонент на этой платформе не объявлен'}`);
+    }
+  }
+  if (!problems.length) return;
+  if (process.env.HM_LITE_ALLOW_PARTIAL_REMOTE === '1') {
+    console.log('[build-lite] ВНИМАНИЕ: HM_LITE_ALLOW_PARTIAL_REMOTE=1 — сборка продолжается с неполной картой бандлов:');
+    for (const p of problems) console.log('  - ' + p);
+    return;
+  }
+  throw new Error('карта офлайн-бандлов для lite неполна:\n  - ' + problems.join('\n  - '));
+}
+
+// Секрет подписи маяка завершения курса — то же, что `npm run beacon:stamp` в dist / dist:win /
+// dist:mac (tools/stamp-beacon-secret.js, его же функции), но внутри lite-сборки: раньше
+// build-lite его не звал, и lite-издание уезжало с пустым course.beaconSecret — маяк уходил
+// неподписанным, если человек не помнил про отдельный шаг. Пишется в config.json, который
+// finally ниже возвращает к исходным байтам: в репозитории поле остаётся пустым.
+// Источник секрета нет (ни HM_COURSE_BEACON_SECRET, ни CC_BEACON_SECRET в кредах), а поле УЖЕ
+// заполнено (beacon:stamp отработал отдельным шагом, как в CI) — НЕ затираем его пустым.
+function stampBeaconSecret() {
+  const beacon = require('./stamp-beacon-secret.js');
+  const fromEnv = process.env.HM_COURSE_BEACON_SECRET || '';
+  const secret = fromEnv || beacon.fromCreds('CC_BEACON_SECRET') || '';
+  const raw = fs.readFileSync(CFG, 'utf8');
+  let current = '';
+  try { current = String(((JSON.parse(raw) || {}).course || {}).beaconSecret || ''); } catch (e) { current = ''; }
+  if (!secret) {
+    if (current) {
+      console.log('[build-lite] подпись маяка: секрет уже стоит в config.json (beacon:stamp до сборки) — оставляю.');
+    } else {
+      console.log('[build-lite] ВНИМАНИЕ: секрета маяка нет ни в HM_COURSE_BEACON_SECRET, ни в CC_BEACON_SECRET — ' +
+        'маяк завершения курса уйдёт НЕПОДПИСАННЫМ (это не ошибка сборки, release-check предупредит).');
+    }
+    return;
+  }
+  const next = beacon.writeSecret(raw, secret);
+  if (next === null) {
+    console.log('[build-lite] в config.json нет поля course.beaconSecret — подставлять некуда.');
+    return;
+  }
+  if (next !== raw) fs.writeFileSync(CFG, next, 'utf8');
+  console.log('[build-lite] подпись маяка ВКЛЮЧЕНА: секрет из ' + (fromEnv ? 'HM_COURSE_BEACON_SECRET' : 'CC_BEACON_SECRET (креды)') +
+    ', длина ' + secret.length + '. config.json вернётся к исходному в конце сборки.');
+}
+
 function findLiteArtifact(t) {
   for (const dir of ['dist', 'release', path.join('dist', 'win-unpacked')]) {
     const p = path.join(ROOT, dir, t.artifactFile);
@@ -345,7 +444,7 @@ function main() {
   process.on('SIGINT', onSig);
   process.on('SIGTERM', onSig);
   try {
-    // 1. config.json: edition:lite + offlineEdition:false + configRepoBranch:v38
+    // 1. config.json: edition:lite + offlineEdition:false + configRepoBranch:main
     const cfg = JSON.parse(cfgBak.toString('utf8'));
     cfg.edition = 'lite';
     cfg.offlineEdition = false;
@@ -357,6 +456,10 @@ function main() {
     cfg.configRepoBranch = 'main';
     fs.writeFileSync(CFG, JSON.stringify(cfg, null, 2) + '\n');
 
+    // 1b. Секрет подписи маяка — как beacon:stamp в офлайн-сборках (config.json уже lite;
+    //     возврат к исходным байтам — в finally вместе со всей мутацией).
+    stampBeaconSecret();
+
     // 2. package.json: extraResources vendor→vendor-lite; отдельное имя lite-артефакта
     const pkg = JSON.parse(pkgBak.toString('utf8'));
     mutatePackage(t, pkg);
@@ -367,6 +470,10 @@ function main() {
 
     // 3b. Вшитый checksums.json vs опубликованные архивы (fail-closed, ДО долгой сборки)
     assertRegistryMatchesChecksums(t.platform);
+
+    // 3c. Офлайн-бандлы AI DriverPack (hermes/openclaw/opencode/kimi): что докачивается в lite
+    //     и нет ли записи только под чужую платформу (fail-closed, ДО долгой сборки)
+    assertLiteBundleRemoteMap(t.platform);
 
     // 4. electron-builder (БЕЗ fetch:vendor/fetch:config — тяжёлое и конфиг стримятся)
     console.log(`[build-lite] electron-builder ${t.builderArgs.join(' ')} …`);

@@ -2,11 +2,49 @@
 # Build-time (на macOS-раннере): качает Mac-бинари в vendor/ для ПОЛНОГО офлайна.
 # UNIVERSAL: движки universal2 (Python/Node/VS Code/Claude Desktop), git+uv+VSIX едут
 # ОБА arch (arm64 + x64), install-скрипты выбирают по $(arch_tag); Cursor+маскот universal.
-# set -u, НЕ -e: нативные тулзы пишут в stderr. Запуск: bash tools/fetch-vendor-mac.sh
+# set -u, НЕ -e: нативные тулзы пишут в stderr. Запуск: bash tools/fetch-vendor-mac.sh [--refresh]
+#   --refresh (то же — HM_VENDOR_REFRESH=1): ПЕРЕД загрузкой стереть vendor/apps целиком. Без него
+#   каждый артефакт с готовым файлом получает «skip», и подъём версии (пин, latest у Node/Cursor/
+#   VS Code/VSIX) в vendor не доезжает: на диске остаётся прошлый бинарь, а манифест снимается
+#   с него же. Маскот на маке тоже стирается — он скачивается из релиза, локальной сборки нет.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APPS="$ROOT/vendor/apps"
+
+HM_REFRESH=0
+case "$(printf '%s' "${HM_VENDOR_REFRESH:-}" | tr 'A-Z' 'a-z' | tr -d '[:space:]')" in
+  1|true|yes) HM_REFRESH=1 ;;
+esac
+for hm_arg in "$@"; do
+  case "$hm_arg" in
+    --refresh|-refresh|-Refresh) HM_REFRESH=1 ;;
+    -h|--help) echo "Запуск: bash tools/fetch-vendor-mac.sh [--refresh]   (или HM_VENDOR_REFRESH=1)"; exit 0 ;;
+    *)
+      # Неизвестный ключ — стоп, а не «молча проигнорировать»: опечатка в --refresh иначе
+      # дала бы обычный прогон со старыми бинарями и зелёным логом.
+      echo "[vendor-mac] FATAL: неизвестный ключ «$hm_arg». Поддерживается только --refresh (или HM_VENDOR_REFRESH=1)." >&2
+      exit 2 ;;
+  esac
+done
+
 mkdir -p "$APPS"
+if [ "$HM_REFRESH" = "1" ]; then
+  echo "[vendor-mac] --refresh: стираю vendor/apps целиком — всё скачается заново, «skip» прошлой версии не будет..."
+  HM_REFRESH_N=0
+  for hm_it in "$APPS"/* "$APPS"/.[!.]* "$APPS"/..?*; do
+    if [ -e "$hm_it" ] || [ -L "$hm_it" ]; then
+      rm -rf "$hm_it"
+      HM_REFRESH_N=$((HM_REFRESH_N + 1))
+    fi
+  done
+  # Проверка ФАКТА: что-то не удалилось — значит, следующий шаг снова «пропустит» старый файл.
+  if [ -n "$(ls -A "$APPS" 2>/dev/null)" ]; then
+    echo "[vendor-mac] FATAL: --refresh не очистил vendor/apps — осталось:" >&2
+    ls -la "$APPS" >&2
+    exit 1
+  fi
+  echo "  удалено объектов: $HM_REFRESH_N"
+fi
 
 # Общие функции install-скриптов (нужен hm_tree_sha256 — ЕДИНЫЙ рецепт хеша дерева
 # nomad-src на сборке и на установке). dl() ниже НАМЕРЕННО переопределяет _lib-шный
@@ -58,16 +96,26 @@ gh_api() {
   else curl -fsSL -m 60 "$1"; fi
 }
 
-echo "[vendor-mac] Python 3.12.7 (universal2 pkg) — ставим на раннер, чтобы wheels совпали..."
+# Пин Python. 3.12.10 — последний патч 3.12 с официальными бинарными установщиками (3.12.11+
+# выходят только исходниками), он же объявлен в components.json (pydeps) и стоит в Windows-сборке.
+# Минор обязан совпасть с колёсами pywheels (cp312). Имя python.pkg версии не несёт, поэтому файл
+# качается КАЖДЫЙ прогон — как python-setup.exe в fetch-vendor.ps1: «skip python.pkg» оставил бы
+# на диске прошлый 3.12.7 при поднятом пине, и раздавался бы он.
+HM_PY_MAC_VER="3.12.10"
+echo "[vendor-mac] Python $HM_PY_MAC_VER (universal2 pkg) — ставим на раннер, чтобы wheels совпали..."
 PYPKG="$APPS/python.pkg"
-dl "https://www.python.org/ftp/python/3.12.7/python-3.12.7-macos11.pkg" "$PYPKG"
+rm -f "$PYPKG"
+dl "https://www.python.org/ftp/python/$HM_PY_MAC_VER/python-$HM_PY_MAC_VER-macos11.pkg" "$PYPKG"
 sudo installer -pkg "$PYPKG" -target / >/dev/null 2>&1 || echo "  (install python skipped)"
 PY="/Library/Frameworks/Python.framework/Versions/3.12/bin/python3"
 [ -x "$PY" ] || PY="python3"
 echo "  python для сборки: $("$PY" --version 2>&1)"
+if [ "$("$PY" --version 2>&1)" != "Python $HM_PY_MAC_VER" ]; then
+  echo "  ! ВНИМАНИЕ: python сборки не $HM_PY_MAC_VER — колёса pywheels снимаются под него; проверь установку python.pkg выше"
+fi
 
 echo "[vendor-mac] Node.js LTS (universal2 pkg)..."
-VER=$(curl -fsSL https://nodejs.org/dist/index.json | "$PY" -c 'import sys,json;print(next(x["version"] for x in json.load(sys.stdin) if x["lts"]))')
+VER=$(curl -fsSL https://nodejs.org/dist/index.json | "$PY" -c 'import sys,json;print(next(x["version"] for x in json.load(sys.stdin) if x.get("lts") and x["version"].startswith("v24.")))')
 dl "https://nodejs.org/dist/$VER/node-$VER.pkg" "$APPS/node.pkg"
 
 echo "[vendor-mac] Handy (голосовой ввод, MIT) — ДВА арх-специфичных dmg..."
@@ -321,26 +369,45 @@ PLAYWRIGHT_BROWSERS_PATH="$PW" "$PY" -m playwright install chromium >/dev/null 2
 echo "[vendor-mac] Git: вшитый портативный dugite-native (офлайн, без Apple CLT-диалога)..."
 # Пинним версию и SHA-256 (не 'latest' — иначе checksum поплывёт). dugite-native от
 # GitHub Desktop: самодостаточный git, TLS через системный libcurl. arm64 + x64.
-DUGITE_BASE="https://github.com/desktop/dugite-native/releases/download/v2.53.0-3"
+# v2.56.1 (сборка 238326e, релиз 10.11.2026): суммы сверены с официальными .sha256 релиза
+# и с digest ассетов в GitHub API. Бамп = версия, сборка и ОБЕ суммы ниже разом.
+DUGITE_VER="v2.56.1"
+DUGITE_BUILD="238326e"
+DUGITE_BASE="https://github.com/desktop/dugite-native/releases/download/$DUGITE_VER"
 dugite_get() {
   # $1=arch(arm64|x64) $2=ожидаемый sha256
   # ВАЖНО: раздельные local — под set -u forward-ссылка на $arch в одном local падает.
   local arch="$1" want="$2"
   local out="$APPS/git-macos-$arch.tar.gz"
-  if [ -s "$out" ]; then echo "  skip git-macos-$arch.tar.gz"; return; fi
-  echo "  GET dugite-native macOS-$arch"
-  if curl -fsSL "$DUGITE_BASE/dugite-native-v2.53.0-f49d009-macOS-$arch.tar.gz" -o "$out"; then
-    local got; got=$(shasum -a 256 "$out" | awk '{print $1}')
-    if [ "$got" != "$want" ]; then
+  local part="$out.part"
+  local got
+  # «skip» только по СОВПАВШЕЙ сумме, а не по наличию файла: имя архива версии не несёт, и
+  # прежний «skip по размеру» оставлял на диске v2.53.0 после бампа пина — без --refresh
+  # новая версия не доезжала бы никогда, а манифест заверял бы старый архив.
+  if [ -s "$out" ]; then
+    got=$(shasum -a 256 "$out" | awk '{print $1}')
+    if [ "$got" = "$want" ]; then echo "  skip git-macos-$arch.tar.gz (SHA-256 = пин $DUGITE_VER)"; return; fi
+    echo "  ! git-macos-$arch.tar.gz на диске не $DUGITE_VER (SHA-256 не совпал с пином) — перекачиваю"
+    rm -f "$out"
+  fi
+  rm -f "$part"
+  echo "  GET dugite-native $DUGITE_VER macOS-$arch"
+  if curl -fsSL "$DUGITE_BASE/dugite-native-$DUGITE_VER-$DUGITE_BUILD-macOS-$arch.tar.gz" -o "$part"; then
+    got=$(shasum -a 256 "$part" | awk '{print $1}')
+    if [ "$got" = "$want" ]; then
+      mv -f "$part" "$out"
+      echo "  ok git-macos-$arch.tar.gz ($DUGITE_VER, SHA-256 совпал)"
+    else
       echo "  ! SHA-256 git-macos-$arch НЕ совпал (ожидалось $want, получено $got) — удаляю."
-      rm -f "$out"
+      rm -f "$part"
     fi
   else
+    rm -f "$part"
     echo "  ! dugite-native macOS-$arch не скачался — git на этой арх уйдёт в CLT-фолбэк."
   fi
 }
-dugite_get arm64 "e561cfc80c755e6f3e938653e81efcd025c9827a5b76dd42778b1159b3fab437"
-dugite_get x64   "caf27c36b8834969550535bcd5e58186f970e080d1e175e76d9c1de3aac409ed"
+dugite_get arm64 "a882ec6882416b57d212a22bac845ae27944f96cf73453a864f6a12c17863a79"
+dugite_get x64   "3fdb0c2f102fe0273d64b5d5fb77315c19f2b4648a154593723cb9ed98f2bc7d"
 # GPLv2-комплаенс: вкладываем текст лицензии + ссылки на исходники.
 mkdir -p "$ROOT/vendor/licenses"
 cat > "$ROOT/vendor/licenses/git-dugite-NOTICE.txt" <<'NOTICE'
@@ -698,8 +765,12 @@ if grep -q '"nomad"' "$ROOT/components.json" 2>/dev/null; then
   # ПИН релизной версии агента: дефолт = стабильный тег, НЕ движущийся main (иначе в
   # раздачу утечёт незакоммиченная/недоделанная работа при активной разработке агента).
   # Бамп версии = сменить дефолт здесь (и в fetch-vendor.ps1) или задать env HM_NOMAD_REF.
-  # 18.10.2026: поднят на коммит 0.21.7 (638847bf55) — держать синхронно с tools/fetch-vendor.ps1.
-  NOMAD_REF="${HM_NOMAD_REF:-638847bf5513abc1e0f649813585950ab1f03cec}"
+  # 18.10.2026 пин встал на 638847bf55 — это коммит ДО подъёма версии: в его pyproject.toml 0.18.1,
+  # и после установки UI вечно показывал «доступно обновление» до 0.21.7. 01.12.2026 пин поднят
+  # на сам коммит релиза 0.21.7 (8b251c6ba6) — держать синхронно с tools/fetch-vendor.ps1.
+  # Раннер берёт коммит по SHA из NOMAD_AGENT_GIT_URL: пока коммит не запушен в репозиторий агента,
+  # fetch по SHA его не найдёт, и Nomad честно пропустится (ветка ниже), а не подменится чужой версией.
+  NOMAD_REF="${HM_NOMAD_REF:-8b251c6ba64137476e96e77de39639eaf69c0afb}"
   GITURL="${NOMAD_AGENT_GIT_URL:-}"
   SRCOUT="$ROOT/vendor/nomad-src"
   # Стейл-манифест дерева не должен пережить перевыкачку (nomad.sh сверяет fail-closed).
@@ -735,11 +806,26 @@ if grep -q '"nomad"' "$ROOT/components.json" 2>/dev/null; then
       mkdir -p "$SRCOUT/nomad_cli/tui_dist"
       cp "$AGENT_REPO/nomad_cli/tui_dist/entry.js" "$SRCOUT/nomad_cli/tui_dist/entry.js"
     elif [ ! -f "$SRCOUT/nomad_cli/tui_dist/entry.js" ] && [ -f "$SRCOUT/ui-tui/package.json" ]; then
-      (cd "$SRCOUT/ui-tui" && npm install --no-audit --no-fund --ignore-scripts && npm run build && mkdir -p "$SRCOUT/nomad_cli/tui_dist" && cp dist/entry.js "$SRCOUT/nomad_cli/tui_dist/entry.js" && rm -rf node_modules dist) || true
+      (cd "$SRCOUT/ui-tui" && npm install --no-audit --no-fund --ignore-scripts && npm run build && mkdir -p "$SRCOUT/nomad_cli/tui_dist" && cp dist/entry.js "$SRCOUT/nomad_cli/tui_dist/entry.js") \
+        || echo "  ! сборка TUI-бандла (ui-tui) не удалась — nomad_cli/tui_dist/entry.js не вшит"
     fi
+    # Остатки сборки TUI убираются ВСЕГДА, а не только после удачной сборки. Прежний
+    # `&& rm -rf node_modules dist` стоял в конце цепочки, и любой сбой (npm, build, cp)
+    # оставлял node_modules с симлинками .bin/* внутри nomad-src: дерево уезжало в dmg и в
+    # архив nomad-darwin, а симлинки разводили хеш дерева сборки и установки. Ни
+    # `uv tool install`, ни рантайму Nomad эти каталоги не нужны.
+    rm -rf "$SRCOUT/ui-tui/node_modules" "$SRCOUT/ui-tui/dist"
     # Экспорт-фильтр + гейт (FATAL внутри при несводимых паттернах), затем манифест
     # дерева: nomad.sh пересчитает hm_tree_sha256 и сверит fail-closed перед установкой.
     nomad_src_sanitize "$SRCOUT" || exit 1
+    # Оставшиеся симлинки называем в журнале: hm_tree_sha256 (find -type f) их не считает, а
+    # архив nomad-darwin (push-component.py) их не берёт — у lite-установки их не будет вовсе.
+    # Пропажа нужного симлинка должна быть видна на сборке, а не у человека.
+    HM_SRC_LINKS="$(find "$SRCOUT" -type l 2>/dev/null)"
+    if [ -n "$HM_SRC_LINKS" ]; then
+      echo "  ! в nomad-src симлинков: $(printf '%s\n' "$HM_SRC_LINKS" | wc -l | tr -d ' ') — в хеш дерева и в lite-архив они не входят (первые 10):"
+      printf '%s\n' "$HM_SRC_LINKS" | head -n 10 | sed "s|^$SRCOUT/|    - |"
+    fi
     hm_tree_sha256 "$SRCOUT" > "$ROOT/vendor/nomad-src.sha256"
     echo "  ok vendor/nomad-src (pyproject.toml на месте; фильтр пройден; nomad-src.sha256 записан)"
   else
@@ -756,7 +842,11 @@ if grep -q '"nomad"' "$ROOT/components.json" 2>/dev/null; then
   if [ -d "$PROF_SRC" ] && [ -f "$PROF_SRC/distribution.yaml" ]; then
     echo "[vendor-mac] Профиль Nomad из $PROF_SRC → vendor/nomad-profile..."
     mkdir -p "$PROFOUT"
-    cp -R "$PROF_SRC/." "$PROFOUT/"
+    # Манифест профиля теперь идёт в checksums.json — неполную копию не заверяем, а убираем.
+    if ! cp -R "$PROF_SRC/." "$PROFOUT/"; then
+      echo "  ! профиль Nomad скопировался не целиком — НЕ вшиваю"
+      rm -rf "$PROFOUT"
+    fi
   elif [ -n "$PROF_URL" ]; then
     echo "[vendor-mac] git clone --depth 1 $PROF_URL → vendor/nomad-profile..."
     git clone -q --depth 1 "$PROF_URL" "$PROFOUT" 2>/dev/null || true
@@ -811,6 +901,11 @@ CHK="$ROOT/vendor/checksums.json"
     # hm_tree_sha256 всего дерева). Ключи-basename уникальны в vendor.
     find "$ROOT/vendor/nomad-src" -maxdepth 1 -type f -name 'pyproject.toml' 2>/dev/null
     find "$ROOT/vendor" -maxdepth 1 -type f -name 'nomad-src.sha256' 2>/dev/null
+    # Профиль Nomad: манифест его дерева (nomad-profile.sha256, тот же hm_tree_sha256) — туда же.
+    # Без записи в checksums.json установке не с чем сверить сам манифест профиля, а запись
+    # докачки nomad (gatedFiles архива) не может на него сослаться. Пишется он выше только при
+    # целом профиле (distribution.yaml), а стейл удаляется до перевыкачки.
+    find "$ROOT/vendor" -maxdepth 1 -type f -name 'nomad-profile.sha256' 2>/dev/null
   )
   printf '\n  }\n}\n'
 } > "$CHK"

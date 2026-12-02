@@ -65,5 +65,22 @@ contextBridge.exposeInMainWorld('installer', {
   // Чем закончилась ПРОШЛАЯ попытка починки: её хвост работает уже после нашего
   // выхода, и без этой крошки любой его отказ был бы невидим.
   macSelfHealStatus: () => ipcRenderer.invoke('mac-selfheal-status'),
-  quit: () => ipcRenderer.invoke('quit')
+  quit: () => ipcRenderer.invoke('quit'),
+  // M1 ↔ M4 Explainer & Embedded Nika Copilot API (IPC-only under sandbox: true)
+  explainFailure: (errorContext) => ipcRenderer.invoke('nika-explain-failure', errorContext),
+  askNika: (payload) => ipcRenderer.invoke('nika-ask', payload),
+  // M3: Decision & Memory APIs
+  diagnoseLogEntry: (line, history, options) => ipcRenderer.invoke('nika-diagnose-log-entry', { line, history, options }),
+  queryMemory: (query, layer) => ipcRenderer.invoke('memory-query', { query, layer }),
+  recordMemory: (entry) => ipcRenderer.invoke('memory-record', entry),
+  getMemoryStats: () => ipcRenderer.invoke('memory-stats')
+});
+
+contextBridge.exposeInMainWorld('NikaDiagnostics', {
+  explainFailure: (errorContext) => ipcRenderer.invoke('nika-explain-failure', errorContext),
+  askNika: (payload) => ipcRenderer.invoke('nika-ask', payload),
+  diagnoseLogEntry: (line, history, options) => ipcRenderer.invoke('nika-diagnose-log-entry', { line, history, options }),
+  queryMemory: (query, layer) => ipcRenderer.invoke('nika-query-memory', { query, layer }),
+  recordMemory: (entry) => ipcRenderer.invoke('memory-record', entry),
+  getMemoryStats: () => ipcRenderer.invoke('memory-stats')
 });

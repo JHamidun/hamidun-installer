@@ -34,9 +34,18 @@
 // перенаправление и отклоняется — тот же fail-closed, что у checkTarget. Писатели берут пути из фиксированных имён и профиля
 // по токену, поэтому в жизни это не встречается; сам корень (и 8.3, и регистр в нём) на сверку не влияет.
 //
-// ГДЕ ДЕЙСТВУЕТ. Только Windows. На macOS/Linux главный процесс установщика не повышен (root появляется только
-// внутри admin_run и там окружение стерто), границы привилегий нет, а ~/.claude как ссылка на каталог с
+// ГДЕ ДЕЙСТВУЕТ. По умолчанию — только Windows. На macOS/Linux главный процесс установщика не повышен (root появляется
+// только внутри admin_run и там окружение стерто), границы привилегий нет, а ~/.claude как ссылка на каталог с
 // dotfiles — обычная раскладка разработчиков: отказ там ломал бы законную настройку, ничего не защищая.
+//
+// СТРОГИЙ РЕЖИМ (opts.strict) — проверка на ЛЮБОЙ платформе, в том числе на macOS. Он нужен там, где ссылка уводит
+// запись не «вверх по привилегиям», а В ЧУЖОЙ КАТАЛОГ ДАННЫХ: Nomad и Hermes — разные агенты с одинаковой раскладкой,
+// и ~/.nomad, подменённый ссылкой на ~/.hermes, приводил ключ Nomad Cloud в config.yaml настоящего Hermes (аудит,
+// P1 «агенты пишут в каталоги друг друга»: на macOS проверка пропускалась целиком). Писатель каталога агента
+// (src/nomad-key.js) вызывает проверку со strict: true — на macOS цепочка проходится так же, как на Windows: каждый
+// компонент ниже корня через lstat, ссылка или не-папка в середине пути — отказ. Сверка канонических имён в строгом
+// режиме вне Windows не делается: там нет junction на путь тома — любое перенаправление это symlink, и lstat его
+// видит, а realpath на HFS+/APFS возвращает имя в другой нормализации Юникода (ложный отказ на кириллице в пути).
 //
 // ЧЕГО ЭТО НЕ ЗАКРЫВАЕТ (принято). (1) Окно между проверкой и использованием: писатели повторяют проверку после
 // создания каталогов и сразу после создания временного файла — подмена после этого уже не может увести
@@ -118,14 +127,16 @@ function enforced(platform) { return (platform || process.platform) === 'win32';
  * Проверить цепочку от корня anchor вниз до target (включительно).
  * @param {string} target  файл (или каталог), в который собираются писать
  * @param {string} anchor  доверенный корень: профиль по токену; target обязан лежать СТРОГО внутри него
- * @param {{platform?: string}} [opts]
+ * @param {{platform?: string, strict?: boolean}} [opts]  strict — проверять на любой платформе (см. «СТРОГИЙ РЕЖИМ»)
  * @returns {{ok: true, skipped?: true} |
  *           {ok: false, reason: 'outside-anchor'|'link'|'not-dir'|'lstat-failed', at?: string, error?: string}}
  *   at — компонент пути, на котором остановились (для сообщения человеку и журнала).
  */
 function checkChain(target, anchor, opts) {
   const o = opts || {};
-  if (!enforced(o.platform)) return { ok: true, skipped: true };
+  const win = enforced(o.platform);
+  // Вне Windows проверка пропускается ТОЛЬКО без strict: каталог агента (Nomad) проверяется и на macOS.
+  if (!win && o.strict !== true) return { ok: true, skipped: true };
   const a = path.resolve(String(anchor || ''));
   const t = path.resolve(String(target || ''));
   if (!anchor || !target) return { ok: false, reason: 'outside-anchor', at: t };
@@ -151,7 +162,8 @@ function checkChain(target, anchor, opts) {
     }
     if (st.isSymbolicLink()) return { ok: false, reason: 'link', at: cur };   // обычные symlink и junction (Node видит оба)
     if (!last && !st.isDirectory()) return { ok: false, reason: 'not-dir', at: cur };
-    if (st.isDirectory()) {
+    // Сверка канонических имён — только Windows (junction на путь тома). В строгом режиме вне Windows хватает lstat.
+    if (win && st.isDirectory()) {
       // lstat «обычного каталога» ничего не гарантирует (ловушка libuv в заголовке): junction на путь тома (\\?\Volume{guid}\…)
       // выглядит как каталог. Каноническое имя обязано равняться «канонический родитель + имя»; иначе это перенаправление.
       let real;

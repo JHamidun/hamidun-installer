@@ -27,7 +27,21 @@
     'Запуск claude в PowerShell': 'claude',
     'Конфиг': 'config',
     'Python-пакеты': 'pydeps',
-    'Расширение': 'extension'
+    'Расширение': 'extension',
+    // AI DriverPack. «Память ИИ» — основа ярлыка «Память ИИ (ai-decide)»: checkBase() срезает
+    // уточнение в скобках ДО поиска по карте, поэтому без этой записи красная строка памяти
+    // приписывалась безымянному шагу «verify», а не компоненту ai-memory. Полный ярлык оставлен
+    // для сверки «ярлыки verify-скриптов сопоставлены компонентам» (она ищет ярлык как есть).
+    'Память ИИ': 'ai-memory',
+    'Память ИИ (ai-decide)': 'ai-memory',
+    'Codex CLI': 'codex',
+    'DeepSeek Harness': 'deepseek-harness',
+    'Kimi Harness': 'kimi-harness',
+    'Hermes Harness': 'hermes', 'Nomad': 'nomad', 'OpenClaw': 'openclaw', 'OpenCode': 'opencode',
+    'GitHub CLI': 'gh',
+    'ripgrep': 'ripgrep',
+    'FFmpeg': 'ffmpeg',
+    'Decision-модель ONNX': 'local-decision'
   };
 
   // Что значит красная строка и что делать — для ярлыков, которые сами этого не говорят.

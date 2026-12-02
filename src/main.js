@@ -23,6 +23,18 @@ const PROFILE_LOCK = profileEnv.lockProfileRoots({
   getFallbackHome: () => app.getPath('home'),
 });
 
+// Idempotent ipcMain.handle registration guard: prevents duplicate-handler throw if module is re-evaluated
+if (ipcMain && typeof ipcMain.handle === 'function' && !ipcMain._hmSafeWrapped) {
+  const _origIpcHandle = ipcMain.handle.bind(ipcMain);
+  ipcMain.handle = (channel, listener) => {
+    if (typeof ipcMain.removeHandler === 'function') {
+      try { ipcMain.removeHandler(channel); } catch (_) {}
+    }
+    return _origIpcHandle(channel, listener);
+  };
+  ipcMain._hmSafeWrapped = true;
+}
+
 const remoteFetch = require('./remote-fetch');
 const installEnv = require('./install-env');   // #4: истинный allowlist renderer-env
 const manifest = require('./install-manifest'); // Фаза 2: версии установленного (справочно)
@@ -361,7 +373,7 @@ function createWindow() {
     height: 720,
     minWidth: 820,
     minHeight: 600,
-    backgroundColor: '#070926',
+    backgroundColor: '#FAFAFA',
     show: false,                       // показываем на ready-to-show — сразу поверх
     titleBarStyle: IS_MAC ? 'hiddenInset' : 'default',
     autoHideMenuBar: true,
@@ -696,6 +708,7 @@ ipcMain.handle('bootstrap', () => {
     // userWarning считается ОТДЕЛЬНЫМ async-IPC (detect-user-warning), а НЕ здесь:
     // на Windows детект гоняет tasklist /v (0.5–2с, до 4с на машине с AV) и синхронно
     // морозил бы стартовый экран. Пусто в bootstrap → renderer дорисует баннер позже.
+    versions: readJson('versions.json', readJson('src/versions.json', {})),
     userWarning: ''
   };
 });
@@ -3057,7 +3070,9 @@ function firstExisting(paths) {
 // code.cmd (хвост неполного удаления; курсоровский шим) редактором не считается.
 function winVsCodeExe() {
   const std = firstExisting([path.join(winLocalAppData(), 'Programs', 'Microsoft VS Code', 'Code.exe'),
-                             path.join(winPF(), 'Microsoft VS Code', 'Code.exe')]);
+                             path.join(winPF(), 'Microsoft VS Code', 'Code.exe'),
+                             path.join(winLocalAppData(), 'Programs', 'Microsoft VS Code Insiders', 'Code - Insiders.exe'),
+                             path.join(winPF(), 'Microsoft VS Code Insiders', 'Code - Insiders.exe')]);
   if (std) return std;
   const cli = resolveExecutable(['code.cmd'], []);
   return cli ? firstExisting([path.join(path.dirname(path.dirname(cli)), 'Code.exe')]) : '';
@@ -3080,6 +3095,7 @@ function dirHasChildStarting(dir, extId) {
 // .vscode-oss), а НЕ в Cursor. Нужен для «полного» детекта VS Code-бандла.
 function vsCodeHasExt(home, extId) {
   return [path.join(home, '.vscode', 'extensions'),
+          path.join(home, '.vscode-insiders', 'extensions'),
           path.join(home, '.vscode-oss', 'extensions')]
     .some((d) => dirHasChildStarting(d, extId));
 }
@@ -3118,6 +3134,54 @@ function xcodeCltPresent() {
     _cltPresent = r.status === 0;
   } catch (_) { _cltPresent = false; }
   return _cltPresent;
+}
+
+// Check concrete entry points without executing a user-writable program in Electron.
+function hasHermesInstallation(home, localApp, isWin, pathBinary, systemApps) {
+  const bin = isWin ? ['Scripts', 'hermes.exe'] : ['bin', 'hermes'];
+  const roots = [path.join(home, '.hermes')];
+  if (isWin) roots.push(path.join(localApp, 'hermes'));
+  const programs = [path.join(home, '.ai-driverpack', 'hermes', 'venv', ...bin)];
+  for (const root of roots) {
+    const src = path.join(root, 'hermes-agent');
+    if (!fs.existsSync(path.join(src, 'nomad_cli'))) {
+      programs.push(path.join(src, 'hermes_cli', 'main.py'));
+      for (const dir of ['venv', '.venv']) programs.push(path.join(src, dir, ...bin));
+    }
+    programs.push(path.join(root, 'bin', isWin ? 'hermes.exe' : 'hermes'));
+  }
+  if (isWin) {
+    if (systemApps) programs.push(path.join(systemApps, 'Hermes', 'Hermes.exe'));
+    for (const dir of ['hermes', 'Programs/Hermes', 'Programs/hermes-desktop', 'hermes_runtime/app']) {
+      programs.push(path.join(localApp, dir, 'Hermes.exe'));
+    }
+  } else {
+    for (const dir of [systemApps, path.join(home, 'Applications')].filter(Boolean)) {
+      const executables = path.join(dir, 'Hermes.app', 'Contents', 'MacOS');
+      try {
+        for (const name of fs.readdirSync(executables)) programs.push(path.join(executables, name));
+      } catch { /* no desktop application here */ }
+    }
+  }
+  if (pathBinary) programs.push(pathBinary);
+  for (const file of programs) {
+    try {
+      const real = fs.realpathSync(file);
+      if (/(?:^|[\\/])(?:\.nomad|nomad|nomad-agent|nomad_cli|nmd)(?:[\\/]|\.exe$|$)/i.test(path.relative(home, real))) continue;
+      if (!fs.statSync(real).isFile()) continue;
+      if (!isWin && path.basename(file) !== 'main.py') fs.accessSync(real, fs.constants.X_OK);
+      if (file === pathBinary) {
+        const fd = fs.openSync(real, 'r');
+        try {
+          const head = Buffer.alloc(4096);
+          const n = fs.readSync(fd, head, 0, head.length, 0);
+          if (/nomad-agent|nomad_cli/i.test(head.toString('utf8', 0, n))) continue;
+        } finally { fs.closeSync(fd); }
+      }
+      return true;
+    } catch { /* missing, inaccessible or dangling */ }
+  }
+  return false;
 }
 
 function detectComponents() {
@@ -3164,7 +3228,7 @@ function detectComponents() {
   {
     const appPresent = IS_WIN
       ? winVsCodeExe()
-      : firstExisting(['/Applications/Visual Studio Code.app', path.join(home, 'Applications', 'Visual Studio Code.app')]);
+      : firstExisting(['/Applications/Visual Studio Code.app', path.join(home, 'Applications', 'Visual Studio Code.app'), '/Applications/Visual Studio Code - Insiders.app', path.join(home, 'Applications', 'Visual Studio Code - Insiders.app')]);
     const claudeExtId = (readJson('config.json', {}).claudeCodeExtensionId) || 'anthropic.claude-code';
     out.vscode = { installed: !!appPresent && vsCodeHasExt(home, claudeExtId), detectedVersion: '' };
   }
@@ -3200,8 +3264,8 @@ function detectComponents() {
   // переустановка pydeps идемпотентна; ложно-позитив лишь снимает галку по умолчанию.
   {
     const py = resolveExecutable(IS_WIN ? ['python.exe', 'python3.exe'] : ['python3', 'python'],
-      IS_WIN ? [path.join(winLocalAppData(), 'Programs', 'Python', 'Python313'),
-                path.join(winLocalAppData(), 'Programs', 'Python', 'Python312')] : []);
+      IS_WIN ? [path.join(winLocalAppData(), 'Programs', 'Python', 'Python312'),
+                path.join(winLocalAppData(), 'Programs', 'Python', 'Python313')] : []);
     let found = false;
     // macOS-ГОЧА (ТОТ ЖЕ класс, что git-шим выше, стр. 1379): /usr/bin/python3 —
     // Apple-стаб; его запуск на чистом маке БЕЗ Command Line Tools САМ открывает
@@ -3269,15 +3333,31 @@ function detectComponents() {
     out.course = { installed: !!found, detectedVersion: '' };
   }
   // nomad — наш агент: шимы nmd/nomad-agent/nomad-acp (их кладёт `uv tool install` в
-  // ~/.local/bin, см. scripts/*/nomad.*) либо каталог uv-тула nomad-agent, либо
-  // легаси-клон исходников. Голое имя `nomad`/`nomad.exe` НЕ детектим — это HashiCorp
-  // Nomad (ложный позитив снимал бы галку компонента и врал «уже установлен»).
+  // ~/.local/bin, см. scripts/*/nomad.*) либо entrypoint внутри каталога uv-тула nomad-agent.
+  // Голое имя `nomad`/`nomad.exe` НЕ детектим — это HashiCorp Nomad (ложный позитив снимал
+  // бы галку компонента и врал «уже установлен»). Исходники (nomad-src/pyproject.toml) —
+  // НЕ установка: из них ещё надо поставить, а запустить нечего; такой «установленный»
+  // Nomad снимал галку, и шаг не предлагался вовсе.
   {
+    // Признак установки — настоящий файл команды, как у самих установщиков: nomad.sh
+    // (nomad_runnable — обычный файл с битом запуска), nomad.ps1 (Test-HmNomadRunnable —
+    // файл, а не каталог и не висячая ссылка, и не пустышка). Ссылка — по её цели.
+    // Ничего не исполняется.
+    const runnable = (p) => {
+      if (!p) return false;
+      try {
+        const st = fs.statSync(p);
+        if (!st.isFile() || st.size === 0) return false;
+        if (!IS_WIN) fs.accessSync(p, fs.constants.X_OK);
+        return true;
+      } catch (e) { return false; }
+    };
     const shimDir = path.join(home, '.local', 'bin');
-    const bin = resolveExecutable(
+    const binHit = resolveExecutable(
       IS_WIN ? ['nmd.exe', 'nmd', 'nomad-agent.exe', 'nomad-agent', 'nomad-acp.exe', 'nomad-acp']
              : ['nmd', 'nomad-agent', 'nomad-acp'],
       [shimDir]);
+    const bin = runnable(binHit) ? binHit : '';
     // P1-4: uv-тул называется по pyproject [project].name = nomad-agent.
     // Проверяем НЕ сам каталог тула, а entrypoint внутри него. Порядок, в котором
     // работает `uv tool install` (проверено запуском вшитого uv): каталог venv
@@ -3296,11 +3376,10 @@ function detectComponents() {
         uvToolEntries.push(IS_WIN ? path.join(d, 'Scripts', n + '.exe') : path.join(d, 'bin', n));
       }
     }
-    const uvTools = firstExisting(uvToolEntries);
-    const src = IS_WIN
-      ? firstExisting([path.join(winLocalAppData(), 'nomad-src', 'pyproject.toml')])
-      : firstExisting([path.join(home, '.nomad-src', 'pyproject.toml')]);
-    out.nomad = { installed: !!(bin || uvTools || src), detectedVersion: '' };
+    const uvTools = uvToolEntries.find(runnable) || '';
+    const targetNomadBin = bin || uvTools;
+    const nomadVer = targetNomadBin ? probeVersion(targetNomadBin, ['--version'], /(\d+\.\d+\.\d+)/) : '';
+    out.nomad = { installed: !!targetNomadBin, detectedVersion: nomadVer };
   }
   // uv
   {
@@ -3359,6 +3438,112 @@ function detectComponents() {
       found = firstExisting(['/Applications/ChatGPT.app', path.join(home, 'Applications', 'ChatGPT.app')]);
     }
     out['chatgpt-desktop'] = { installed: !!found, detectedVersion: '' };
+  }
+  // AI DriverPack: ai-memory, codex, deepseek-harness, kimi-harness, hermes, gh, ripgrep, ffmpeg
+  {
+    const localBin = path.join(home, '.local', 'bin');
+    const memOk = fs.existsSync(path.join(home, '.ai-memory', 'bin', 'ai-decide.mjs'));
+    out['ai-memory'] = { installed: memOk, detectedVersion: memOk ? '1.0.0' : '' };
+    // local-decision (audit P2-05): «installed» means READY, not «files are there». Read-only checks, nothing from the
+    // profile is executed (this process is elevated on Windows): router and hook are regular files, settings.json
+    // registers the hook under UserPromptSubmit, the installer's permit records verified readiness (hook + ONNX engine),
+    // and — unless it is a mock install inside the test sandbox — the five model files have their exact sizes,
+    // decision-venv has its interpreter, .hm-ready and the three packages, and the router cache exists. A permit that
+    // is not ready, or anything above missing, is a PARTIAL install: the GUI offers install/repair instead of a green
+    // tick. No permit at all is «absent» («Удалить» removes it and leaves the files in the protected ~/.claude). The
+    // owner's own skill-router-hook.py means the step was skipped on purpose: shown as present.
+    // >>> local-decision readiness (evaluated by test/e2e-isolated/runner.js T5.security.readiness)
+    function localDecisionReadiness(home, isWin, env) {
+      const ch = path.join(home, '.claude');
+      const pack = path.join(home, '.ai-driverpack');
+      const lst = (p) => { try { return fs.lstatSync(p); } catch (e) { return null; } };
+      const regular = (p) => { const st = lst(p); return !!st && st.isFile() && !st.isSymbolicLink() && st.size > 0; };
+      const readObject = (p, max) => {
+        const st = lst(p);
+        if (!st || !st.isFile() || st.isSymbolicLink() || st.size > max) return null;
+        try {
+          const v = JSON.parse(fs.readFileSync(p, 'utf8').replace(/^﻿/, ''));
+          return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+        } catch (e) { return null; }
+      };
+      if (lst(path.join(ch, 'hooks', 'skill-router-hook.py'))) return { installed: true, detectedVersion: '', state: 'personal-router', problems: [] };
+      const permitPath = path.join(pack, 'local-decision.json');
+      if (!lst(permitPath)) return { installed: false, detectedVersion: '', state: 'absent', problems: ['permit'] };
+      const problems = [];
+      if (!regular(path.join(ch, 'scripts', 'skill_decision_router.py'))) problems.push('router');
+      if (!regular(path.join(ch, 'hooks', 'skill-decision-hook.mjs'))) problems.push('hook');
+      const settings = readObject(path.join(ch, 'settings.json'), 4 * 1024 * 1024);
+      const hooks = settings && settings.hooks;
+      const ups = hooks && typeof hooks === 'object' && !Array.isArray(hooks) ? hooks.UserPromptSubmit : null;
+      if (!(Array.isArray(ups) && ups.some((g) => g && Array.isArray(g.hooks) &&
+          g.hooks.some((h) => h && typeof h.command === 'string' && h.command.includes('skill-decision-hook.mjs'))))) problems.push('settings.json');
+      const permit = readObject(permitPath, 65536);
+      if (!permit || permit.ready !== true || permit.onnxReady !== true || permit.hookRegistered !== true) problems.push('permit-not-ready');
+      const mock = !!permit && permit.mock === true && String((env || {}).HM_TEST_SANDBOX || '') === '1';
+      if (!mock) {
+        const onnx = path.join(ch, 'memory-graph', 'onnx');
+        const sizes = { 'model_quantized.onnx': 118308126, 'tokenizer.json': 17082913, 'config.json': 673, 'tokenizer_config.json': 496, 'special_tokens_map.json': 280 };
+        for (const [f, n] of Object.entries(sizes)) {
+          const st = lst(path.join(onnx, f));
+          if (!st || !st.isFile() || st.isSymbolicLink() || st.size !== n) problems.push('onnx/' + f);
+        }
+        const venv = path.join(pack, 'decision-venv');
+        let pyOk = false;   // bin/python of a POSIX venv is a symlink to the base interpreter by design: stat, not lstat
+        try { pyOk = fs.statSync(isWin ? path.join(venv, 'Scripts', 'python.exe') : path.join(venv, 'bin', 'python')).isFile(); } catch (e) { pyOk = false; }
+        if (!pyOk) problems.push('venv-python');
+        if (!regular(path.join(venv, '.hm-ready'))) problems.push('venv-ready');
+        let sites = [path.join(venv, 'Lib', 'site-packages')];
+        if (!isWin) {
+          try { sites = fs.readdirSync(path.join(venv, 'lib')).filter((n) => /^python3/.test(n)).map((n) => path.join(venv, 'lib', n, 'site-packages')); } catch (e) { sites = []; }
+        }
+        for (const pkg of ['onnxruntime', 'tokenizers', 'numpy']) {
+          if (!sites.some((s) => { const st = lst(path.join(s, pkg)); return !!st && st.isDirectory() && !st.isSymbolicLink(); })) problems.push('venv/' + pkg);
+        }
+        const cache = path.join(ch, 'memory-graph', 'cache');
+        const cst = lst(cache);
+        let cacheOk = false;
+        if (cst && cst.isDirectory() && !cst.isSymbolicLink()) {
+          try { cacheOk = fs.readdirSync(cache).some((n) => /^skills_router_meta_[0-9a-f]{16}\.json$/.test(n) && regular(path.join(cache, n))); } catch (e) { cacheOk = false; }
+        }
+        if (!cacheOk) problems.push('cache');
+      }
+      const ready = problems.length === 0;
+      return { installed: ready, detectedVersion: ready ? '1.0.0' : '', state: ready ? 'managed' : 'partial', problems };
+    }
+    // <<< local-decision readiness
+    const ldReady = localDecisionReadiness(home, IS_WIN, process.env);
+    out['local-decision'] = { installed: ldReady.installed, detectedVersion: ldReady.detectedVersion, state: ldReady.state };
+
+    const codexBin = resolveExecutable(IS_WIN ? ['codex.cmd', 'codex.exe'] : ['codex'],
+      IS_WIN ? [path.join(home, 'AppData', 'Roaming', 'npm'), localBin] : [localBin]);
+    out.codex = { installed: !!codexBin, detectedVersion: '' };
+
+    const dsOk = fs.existsSync(path.join(localBin, IS_WIN ? 'deepseek-code.cmd' : 'deepseek-code'));
+    out['deepseek-harness'] = { installed: dsOk, detectedVersion: dsOk ? '1.0.0' : '' };
+
+    const kmOk = fs.existsSync(path.join(localBin, IS_WIN ? 'kimi-code.cmd' : 'kimi-code'));
+    out['kimi-harness'] = { installed: kmOk, detectedVersion: '' };
+
+    // Strict host preservation: a Hermes already on the host (or our isolated harness venv) marks the
+    // component installed, so the default stays unchecked. Only real Hermes locations are probed
+    // (no machine-specific folders such as a developer's D:\Nomad — audit L-07).
+    const hermesBin = resolveExecutable(IS_WIN ? ['hermes.exe', 'hermes.cmd'] : ['hermes'], [localBin]);
+    out.hermes = { installed: hasHermesInstallation(home, IS_WIN ? winLocalAppData() : '', IS_WIN, hermesBin, IS_WIN ? winPF() : '/Applications'), detectedVersion: '' };
+    const npmDir = IS_WIN ? path.join(process.env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'npm') : localBin;
+    const openclaw = resolveExecutable(IS_WIN ? ['openclaw.cmd', 'openclaw.exe'] : ['openclaw'], [npmDir, localBin]);
+    const opencode = resolveExecutable(IS_WIN ? ['opencode.exe'] : ['opencode'], [localBin, path.join(home, '.opencode', 'bin')]);
+    out.openclaw = { installed: !!openclaw, detectedVersion: '' };
+    out.opencode = { installed: !!opencode, detectedVersion: '' };
+
+    const ghBin = resolveExecutable(IS_WIN ? ['gh.exe'] : ['gh'],
+      IS_WIN ? [path.join(winPF(), 'GitHub CLI'), localBin] : [localBin]);
+    out.gh = { installed: !!ghBin, detectedVersion: '' };
+
+    const rgBin = resolveExecutable(IS_WIN ? ['rg.exe'] : ['rg'], [localBin]);
+    out.ripgrep = { installed: !!rgBin, detectedVersion: '' };
+
+    const ffBin = resolveExecutable(IS_WIN ? ['ffmpeg.exe'] : ['ffmpeg'], [localBin]);
+    out.ffmpeg = { installed: !!ffBin, detectedVersion: '' };
   }
 
   return out;
@@ -3744,6 +3929,8 @@ function buildUninstallCtx() {
     platform: process.platform,
     home: os.homedir(),
     desktop,
+    openclawInstalledBySetup: receipts.hasReceipt(os.homedir(), 'openclaw'),
+    hermesInstalledBySetup: receipts.hasReceipt(os.homedir(), 'hermes'),
     courseTargetRaw: (cfg.course && cfg.course.targetDirDefault) || '',
     courseShortcut: (cfg.course && cfg.course.shortcutName) || 'Курс вайбкодинг (Claude Code)',
     // P1-4: доверенное имя пакета uv-тула nomad из вшитого config.json
@@ -3783,6 +3970,22 @@ function executeUninstallTarget(t, guardOpts) {
     case 'file':
       // P0-1: gated shim — удаляем ТОЛЬКО при подтверждённом нашем ownership-маркере
       // (наш venv), иначе файл не наш (собственный uv-tool пользователя) → kept.
+      if (t.npmLinkPackage && guardOpts.platform === 'darwin') {
+        // npm creates a relative symlink on macOS. Validate the parent and unlink
+        // only the directory entry whose destination belongs to the installed package.
+        const parent = path.dirname(t.path);
+        const guard = uninstallExec.checkTarget(parent, guardOpts);
+        if (!guard.ok) return { status: 'failed', message: guard.reason };
+        try {
+          const link = fs.readlinkSync(t.path);
+          const dest = path.resolve(parent, link);
+          if (!dest.startsWith(t.npmLinkPackage + path.sep)) return { status: 'failed', message: 'OpenClaw link points outside its package' };
+          fs.unlinkSync(t.path);
+          return { status: 'removed', message: t.path };
+        } catch (error) {
+          if (!['ENOENT', 'EINVAL'].includes(error.code)) throw error;
+        }
+      }
       if (t.onlyIfOwnerMarker) return uninstallExec.removeFileGated(t.path, guardOpts, t.onlyIfOwnerMarker);
       // bestEffort (ярлык скрепки в меню «Пуск»): отказ защиты или сбой — «оставлен», а не провал
       // всего удаления компонента.
@@ -3888,6 +4091,84 @@ function executeUninstallTarget(t, guardOpts) {
   }
 }
 
+// local-decision (audit P2-03): «Удалить» stops the warm router server and WAITS for it to exit before decision-venv is
+// deleted — a live python.exe of the venv keeps its files open (Windows cannot remove the tree) or keeps answering from a
+// half-deleted environment. No interpreter is started for that: this process runs ELEVATED on Windows
+// (requireAdministrator), and decision-venv\Scripts\python.exe or ~/.claude/scripts/skill_decision_router.py — both
+// writable by the user — under the admin token would be an elevation of privilege (the P0-2 rule above). The router's
+// own `stop` protocol is spoken directly instead: the permit goes first (every server leaves on its own at its next
+// accept tick), then each server of ~/.claude named in memory-graph/ipc/server_<store>.json gets the authenticated
+// shutdown request, and the helper waits (3 s at most) until its state file is gone and its process has exited.
+// Never throws: a failure here only means the venv removal below may report «failed» (and the receipt is restored).
+// >>> local-decision stop (evaluated by test/e2e-isolated/runner.js T5.security.unstop)
+async function stopLocalDecisionBeforeUninstall(home, say, guardOpts) {
+  const out = { permitRemoved: false, servers: 0, stopped: 0 };
+  try {
+    const net = require('net');
+    const ad = path.join(home, '.ai-driverpack');
+    const ch = path.join(home, '.claude');
+    const ipc = path.join(ch, 'memory-graph', 'ipc');
+    const lst = (p) => { try { return fs.lstatSync(p); } catch (e) { return null; } };
+    const isDir = (p) => { const st = lst(p); return !!st && st.isDirectory() && !st.isSymbolicLink(); };
+    // 1. The permit (regular file only, through the uninstall guard): without it the hook is silent at once.
+    const permit = path.join(ad, 'local-decision.json');
+    const pst = lst(permit);
+    if (isDir(ad) && pst && pst.isFile() && !pst.isSymbolicLink()) {
+      out.permitRemoved = uninstallExec.removeFile(permit, guardOpts).status === 'removed';
+    }
+    // 2. Warm servers of this CLAUDE_HOME: only from a real ipc directory, only well-formed states that name it.
+    if (!isDir(ch) || !isDir(path.join(ch, 'memory-graph')) || !isDir(ipc)) return out;
+    const norm = (p) => { const r = path.resolve(String(p || '')); return IS_WIN ? r.toLowerCase() : r; };
+    const states = [];
+    let names = [];
+    try { names = fs.readdirSync(ipc); } catch (e) { names = []; }
+    for (const name of names) {
+      const m = /^server_([0-9a-f]{16})\.json$/.exec(name);
+      if (!m) continue;
+      const file = path.join(ipc, name);
+      const st = lst(file);
+      if (!st || !st.isFile() || st.isSymbolicLink() || st.size > 65536) continue;
+      let s = null;
+      try { s = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { s = null; }
+      const port = s && typeof s === 'object' ? Number(s.port) : 0;
+      if (!s || typeof s !== 'object' || s.store_id !== m[1] || typeof s.home !== 'string' || norm(s.home) !== norm(ch) ||
+          typeof s.token !== 'string' || !Number.isInteger(port) || port <= 0 || port >= 65536) continue;
+      states.push({ file, port, token: s.token, sid: m[1], pid: Number.isInteger(Number(s.pid)) ? Number(s.pid) : 0 });
+    }
+    out.servers = states.length;
+    if (!states.length) return out;
+    const shutdown = (s) => new Promise((resolve) => {
+      let done = false;
+      const sock = net.connect({ host: '127.0.0.1', port: s.port });
+      const finish = () => { if (done) return; done = true; try { sock.destroy(); } catch (e) { /* closed */ } resolve(); };
+      sock.setTimeout(1000, finish);
+      sock.on('error', finish);
+      sock.on('connect', () => sock.write(JSON.stringify({ op: 'shutdown', token: s.token, store_id: s.sid }) + '\n'));
+      sock.on('data', finish);
+      sock.on('end', finish);
+    });
+    await Promise.all(states.map(shutdown));
+    // Signal 0 only probes (Node/libuv: GetExitCodeProcess on Windows, nothing is terminated); EPERM = alive, unknown.
+    const alive = (pid) => { if (!(pid > 0)) return false; try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === 'EPERM'; } };
+    const deadline = Date.now() + 3000;
+    for (;;) {
+      const left = states.filter((s) => !!lst(s.file) || alive(s.pid)).length;
+      out.stopped = states.length - left;
+      if (!left || Date.now() >= deadline) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    if (say) {
+      say(out.stopped === out.servers
+        ? '  тёплый сервер роутера остановлен до удаления decision-venv (' + out.stopped + ')'
+        : '  тёплый сервер роутера не завершился за 3 с (' + (out.servers - out.stopped) + ' из ' + out.servers + ') — удаление decision-venv может не пройти; повтори «Удалить» через минуту');
+    }
+  } catch (e) {
+    if (say) say('  тёплый сервер роутера: остановка не удалась (' + String((e && e.message) || e) + ')');
+  }
+  return out;
+}
+// <<< local-decision stop
+
 ipcMain.handle('uninstall-component', async (_evt, payload) => {
   const { id } = payload || {};
   if (!id || !VALID_COMPONENT_IDS.has(id)) {
@@ -3954,6 +4235,8 @@ ipcMain.handle('uninstall-component', async (_evt, payload) => {
   if (!deact.ok) {
     return { id, ok: false, code: -1, error: 'Не удалось деактивировать отметку установки — деинсталляция прервана (ничего не удалено): ' + deact.error };
   }
+  // P2-03: the warm router server leaves — and is waited for — before decision-venv is deleted below.
+  if (id === 'local-decision') await stopLocalDecisionBeforeUninstall(home, say, guardOpts);
 
   logLine('=== uninstall start (trusted allowlist) ===');
   let failed = 0;
@@ -4078,6 +4361,8 @@ ipcMain.handle('uninstall-all', async (_evt, payload) => {
     if (!cp || !Array.isArray(cp.targets)) continue;
     const guardOpts = { home, platform: process.platform, extraProtected: cp.preserve || [] };
     say('--- Удаление компонента «' + cid + '» ---');
+    // P2-03: the warm router server leaves — and is waited for — before decision-venv is deleted.
+    if (cid === 'local-decision') await stopLocalDecisionBeforeUninstall(home, say, guardOpts);
     for (const t of cp.targets) {
       let r;
       try { r = executeUninstallTarget(t, guardOpts); }
@@ -4212,6 +4497,11 @@ let _macSelfhealBusy = false;
 
 ipcMain.handle('mac-selfheal', async () => {
   if (process.platform !== 'darwin') return { ok: false, error: 'not-darwin' };
+  // Самолечение заканчивается app.quit() через 6 с: посреди установки компонента (замок _installBusy)
+  // оно убило бы идущий шаг и всю сессию. Кнопку Ники «Исправить Gatekeeper» можно нажать в любой
+  // момент, поэтому отказ — здесь, в main, независимо от того, что проверил renderer (аудит W4-03).
+  // typeof — потому что тест исполняет вырезанный текст обработчика вне модуля, где замка нет.
+  if (typeof _installBusy !== 'undefined' && _installBusy === true) return { ok: false, error: 'install-busy', reason: 'install-busy' };
   if (_macSelfhealBusy) return { ok: false, error: 'busy' };
   // 0) ПРОВЕРКА ДО ЛЮБЫХ ИЗМЕНЕНИЙ. Образ-кандидат принимается, только если приложение внутри него
   //    подписано тем же издателем и с тем же bundle id, что и запущенный установщик (у ad-hoc
@@ -4479,4 +4769,130 @@ ipcMain.handle('reveal-catalog', () => {
     shell.showItemInFolder(target);
     return true;
   } catch (e) { return false; }
+});
+
+// =========================================================================
+// M3 & M4: Local Decision Model, 5-Layer Memory & Embedded Nika Copilot IPC
+// =========================================================================
+const decision = require('./decision');
+const memory = require('./memory');
+const nikaChat = require('./nika-chat');
+
+// Граница доверия IPC (аудит W3-06 / W4-07). Всё, что приходит отсюда, — от renderer'а: типы, форма и
+// размеры приводятся ЗДЕСЬ, до модулей. Модули работают синхронно в главном процессе, поэтому строка в
+// мегабайты или BigInt в записи памяти не должны до них доходить; null вместо объекта не роняет
+// обработчик (деструктуризация с умолчанием на null не действует). Любой сбой — честный { ok: false },
+// а не исключение в invoke.
+const NIKA_LANGS = Object.freeze({ ru: true, en: true, ar: true, fr: true, pt: true, es: true });
+const NIKA_MAX_LINE = 8192;              // строка журнала / вопрос / запрос к памяти
+const NIKA_MAX_HISTORY = 25;             // строк истории журнала
+const NIKA_MAX_HISTORY_LINE = 2048;      // знаков в строке истории
+const NIKA_MAX_RAWLOG = 64 * 1024;       // хвост журнала для объяснения сбоя
+const NIKA_MAX_FAILED_STEPS = 10;
+const NIKA_MAX_STEP_ID = 80;
+const NIKA_CODE_RE = /^[A-Za-z0-9_.-]{1,64}$/;          // код выхода (в т.ч. 0x…, отрицательный) или вид причины
+const NIKA_EXIT_CODE_RE = /^-?\d{1,10}$/;
+const MEMORY_RECORD_TYPES = Object.freeze({ feedback: true, project: true, trajectory: true, session: true });
+const MEMORY_MAX_PAYLOAD = 16 * 1024;    // знаков в JSON полезной нагрузки записи памяти
+
+const nikaObj = (v) => ((v && typeof v === 'object' && !Array.isArray(v)) ? v : {});
+const nikaStr = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+const nikaLang = (v) => {
+  const l = typeof v === 'string' ? v.trim().slice(0, 2).toLowerCase() : '';
+  return Object.hasOwn(NIKA_LANGS, l) ? l : 'ru';
+};
+const nikaPlatform = (v) => ((v === 'win32' || v === 'darwin') ? v : (process.platform === 'darwin' ? 'darwin' : 'win32'));
+const nikaLines = (v, maxLines, maxLen) => (Array.isArray(v)
+  ? v.slice(-maxLines).map((l) => (typeof l === 'string' ? l : (l == null ? '' : String(l))).slice(0, maxLen))
+  : []);
+const nikaExitCode = (v) => {
+  if (typeof v === 'number' && Number.isInteger(v)) return v;
+  if (typeof v === 'string' && NIKA_EXIT_CODE_RE.test(v.trim())) return v.trim();
+  return null;
+};
+const nikaIpcFailed = (channel, e) => {
+  try { logToFile('nika', 'IPC ' + channel + ': запрос отклонён (' + String((e && e.message) || e).slice(0, 200) + ')'); } catch (e2) { /* журнал не обязателен */ }
+  return { ok: false, error: 'invalid-request' };
+};
+
+ipcMain.handle('nika-explain-failure', (_e, errorContext) => {
+  try {
+    const c = nikaObj(errorContext);
+    const rawCode = (typeof c.code === 'number' && Number.isFinite(c.code)) ? String(Math.trunc(c.code))
+      : (typeof c.code === 'string' ? c.code.trim() : '');
+    let rawLog = Array.isArray(c.rawLog) ? nikaLines(c.rawLog, 400, NIKA_MAX_LINE).join('\n') : nikaStr(c.rawLog, NIKA_MAX_RAWLOG * 2);
+    if (rawLog.length > NIKA_MAX_RAWLOG) rawLog = rawLog.slice(-NIKA_MAX_RAWLOG);   // хвост: провал — в конце
+    return failureExplain.explainFailure({
+      code: NIKA_CODE_RE.test(rawCode) ? rawCode : '',
+      rawLog,
+      platform: nikaPlatform(c.platform),
+      lang: nikaLang(c.lang),
+    });
+  } catch (e) { return nikaIpcFailed('nika-explain-failure', e); }
+});
+
+ipcMain.handle('nika-ask', (_e, payload) => {
+  try {
+    const p = nikaObj(payload);
+    const history = nikaLines(Array.isArray(p.historyLines) ? p.historyLines : p.recentLogs, NIKA_MAX_HISTORY, NIKA_MAX_HISTORY_LINE);
+    const failedSteps = (Array.isArray(p.failedSteps) ? p.failedSteps.slice(0, NIKA_MAX_FAILED_STEPS) : [])
+      .map((s) => (typeof s === 'string' ? s : (s && typeof s === 'object' ? String(s.id || s.name || '') : '')))
+      .map((s) => s.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, NIKA_MAX_STEP_ID))
+      .filter(Boolean);
+    return nikaChat.askNika({
+      question: nikaStr(p.question, NIKA_MAX_LINE),
+      intent: nikaStr(p.intent, 64),
+      lang: nikaLang(p.lang),
+      platform: nikaPlatform(p.platform),
+      historyLines: history,
+      failedSteps,
+      currentStep: nikaStr(p.currentStep || p.currentStepId, 60),
+      freeGB: (typeof p.freeGB === 'number' && Number.isFinite(p.freeGB)) ? p.freeGB : null,
+      lastExitCode: nikaExitCode(p.lastExitCode),
+    });
+  } catch (e) { return nikaIpcFailed('nika-ask', e); }
+});
+
+ipcMain.handle('nika-diagnose-log-entry', (_e, args) => {
+  try {
+    const a = nikaObj(args);
+    const o = nikaObj(a.options);
+    return decision.diagnoseLogEntry(nikaStr(a.line, NIKA_MAX_LINE),
+      nikaLines(a.history, NIKA_MAX_HISTORY, NIKA_MAX_HISTORY_LINE),
+      { lang: nikaLang(o.lang), platform: nikaPlatform(o.platform) });
+  } catch (e) { return nikaIpcFailed('nika-diagnose-log-entry', e); }
+});
+
+// Два канала (наследие двух объектов в preload) — один обработчик с одной и той же проверкой.
+const memoryQueryHandler = (channel) => (_e, args) => {
+  try {
+    const a = nikaObj(args);
+    const n = Number(a.layer);
+    const layer = (Number.isInteger(n) && n >= 1 && n <= 5) ? n : undefined;
+    return memory.queryMemory(nikaStr(a.query, NIKA_MAX_LINE), layer);
+  } catch (e) { return nikaIpcFailed(channel, e); }
+};
+ipcMain.handle('nika-query-memory', memoryQueryHandler('nika-query-memory'));
+ipcMain.handle('memory-query', memoryQueryHandler('memory-query'));
+
+// Запись памяти: только объект с известным типом и сериализуемой полезной нагрузкой ограниченного
+// размера. Полезная нагрузка проходит JSON-круг: функции, BigInt, циклы и прототипы до модуля не доходят.
+// Ответ — фактический итог записи (true только если запись легла на диск).
+ipcMain.handle('memory-record', (_e, entry) => {
+  try {
+    const en = nikaObj(entry);
+    const type = typeof en.type === 'string' ? en.type : '';
+    if (!Object.hasOwn(MEMORY_RECORD_TYPES, type)) return false;
+    let json;
+    try { json = JSON.stringify(en.payload); } catch (e) { return false; }
+    if (typeof json !== 'string' || json.length > MEMORY_MAX_PAYLOAD) return false;
+    return memory.recordMemory({ type, payload: JSON.parse(json) }) === true;
+  } catch (e) {
+    nikaIpcFailed('memory-record', e);
+    return false;
+  }
+});
+
+ipcMain.handle('memory-stats', () => {
+  try { return memory.getMemoryStats(); } catch (e) { return nikaIpcFailed('memory-stats', e); }
 });

@@ -17,6 +17,7 @@ install-скриптов работают без правок (source-agnostic �
     python tools/publish-vendor.py                    # все win32-компоненты, что есть в vendor/
     python tools/publish-vendor.py --platform darwin  # то же для macOS-раскладки vendor (запускать НА маке)
     python tools/publish-vendor.py --only git,node    # точечно
+    python tools/publish-vendor.py --only hermes,openclaw,opencode,kimi-harness   # офлайн-бандлы (vendor/*-bundle)
     python tools/publish-vendor.py --skip-existing    # пропустить те, что уже в реестре (по remoteId+platform)
     python tools/publish-vendor.py --dry-run          # показать план, ничего не заливать
 
@@ -24,6 +25,7 @@ install-скриптов работают без правок (source-agnostic �
 Составные (pydeps, extension) собираются во временный staging с корректной структурой.
 """
 import argparse
+import importlib.util
 import json
 import os
 import shutil
@@ -84,9 +86,13 @@ COMPONENTS = {
     # nomad — составной: дерево + манифест целостности (nomad.ps1 верифицирует его
     # fail-closed перед uv tool install). nomad-src.sha256 генерит fetch-vendor.ps1 —
     # публиковать nomad ТОЛЬКО после свежего fetch:vendor (иначе required-part упадёт).
+    # nomad-profile.sha256 (манифест профиля, тот же рецепт Get-HmTreeSha256) едет рядом с
+    # профилем: в офлайн-сборке он лежит в vendor\ около nomad-profile, в lite без него
+    # проверять профиль было бы нечем — раскладка докачки обязана повторять vendor 1:1.
     "nomad":  {"kind": "staged", "parts": [("nomad-src", "nomad-src"),
                                            ("nomad-src.sha256", "nomad-src.sha256"),
-                                           ("nomad-profile", "nomad-profile", False)],
+                                           ("nomad-profile", "nomad-profile", False),
+                                           ("nomad-profile.sha256", "nomad-profile.sha256", False)],
                "name": "Nomad (source + integrity manifest)"},
     "config": {"kind": "single", "src": "config-pack",           "prefix": "config-pack",       "name": "Claude config pack"},
     # playwright-browsers НЕ публикуем: компонента с таким id нет в components.json, а
@@ -112,6 +118,34 @@ COMPONENTS = {
                                               ("apps/JetBrainsMono-Regular.ttf", "apps/JetBrainsMono-Regular.ttf")],  # шрифт: в lite HM_VENDOR=staging, из vendor-lite недостижим
                   "name": "VS Code extensions (Claude Code + шрифт)"},
 }
+
+
+def _bundle_spec(bundle_dir, name):
+    """Офлайн-бандл AI DriverPack как remote-компонент: vendor/<bundle_dir>/ едет в zip под
+    тем же префиксом <bundle_dir>/ (у пользователя — $HM_VENDOR/<bundle_dir>/…, раскладка 1:1
+    с офлайн-vendor), рядом — необязательный манифест дерева vendor/<bundle_dir>.sha256.
+    Нет каталога в vendor/ — компонент уходит в SKIP (бандлы собираются своими треками и
+    появляются не во всех сборках); каталог есть, а install-скрипта нет — push-component
+    откажет (реестр не получит недостижимую запись)."""
+    return {"kind": "staged", "optional": True, "require_dir": bundle_dir,
+            "parts": [(bundle_dir, bundle_dir, False),
+                      (bundle_dir + ".sha256", bundle_dir + ".sha256", False)],
+            "name": name}
+
+
+# Новые офлайн-бандлы (Hamidun Setup v3): content-addressed ключи и два зеркала (REGRU_S3 +
+# YCLOUD_S3) — ровно как у git/node/vscode, общий путь push-component.py. remoteId == id
+# компонента в components.json: в lite main.js выводит remote по наличию записи в реестре.
+# Публиковать ПАРОЙ win32 + darwin: запись одной платформы делает компонент удалённым на обеих
+# (авто-remote по id), и на второй он упирается в «нет сборки для платформы» — build-lite.js
+# это ловит до сборки.
+BUNDLES = {
+    "hermes":       _bundle_spec("hermes-bundle",   "Hermes Agent (офлайн-бандл: исходник + колёса + скиллы)"),
+    "openclaw":     _bundle_spec("openclaw-bundle", "OpenClaw (офлайн-бандл: npm-кэш CLI + Gateway)"),
+    "opencode":     _bundle_spec("opencode-bundle", "OpenCode CLI (офлайн-бандл)"),
+    "kimi-harness": _bundle_spec("kimi-bundle",     "Kimi Code (офлайн-бандл)"),
+}
+COMPONENTS.update(BUNDLES)
 
 # macOS-раскладка (имена — ИЗ tools/fetch-vendor-mac.sh; читают их scripts/macos/*.sh
 # через $HM_VENDOR). Публикуется НА маке, после `bash tools/fetch-vendor-mac.sh`.
@@ -140,9 +174,11 @@ COMPONENTS_DARWIN = {
     # nomad — как на Windows: дерево + манифест целостности (nomad.sh верифицирует
     # fail-closed ДО uv tool install). nomad-src.sha256 генерит fetch-vendor-mac.sh —
     # публиковать ТОЛЬКО после свежего фетча, иначе обязательная часть отсутствует.
+    # nomad-profile.sha256 — тоже из fetch-vendor-mac.sh (hm_tree_sha256 профиля).
     "nomad":  {"kind": "staged", "parts": [("nomad-src", "nomad-src"),
                                            ("nomad-src.sha256", "nomad-src.sha256"),
-                                           ("nomad-profile", "nomad-profile", False)],
+                                           ("nomad-profile", "nomad-profile", False),
+                                           ("nomad-profile.sha256", "nomad-profile.sha256", False)],
                "name": "Nomad (source + integrity manifest)"},
     "config": {"kind": "single", "src": "config-pack",     "prefix": "config-pack",       "name": "Claude config pack"},
     # handy: пара к win32-записи. Записи здесь не было вовсе — при том что win-карта
@@ -167,6 +203,9 @@ COMPONENTS_DARWIN = {
                                               ("apps/JetBrainsMono-Regular.ttf",    "apps/JetBrainsMono-Regular.ttf")],
                   "name": "VS Code extensions (Claude Code + шрифт, macOS)"},
 }
+# Те же бандлы, что на Windows (макоc-раскладку внутри каталога решает сборщик бандла:
+# arch-специфичное — парой arm64 + x64 внутри одного архива, как git/uv выше).
+COMPONENTS_DARWIN.update({rid: dict(spec, name=spec["name"] + " (macOS)") for rid, spec in BUNDLES.items()})
 
 PLATFORM_MAPS = {"win32": COMPONENTS, "darwin": COMPONENTS_DARWIN}
 
@@ -188,9 +227,26 @@ def run_push(remote_id, source, name, zip_prefix=None, dry=False, platform="win3
     return subprocess.call(cmd)
 
 
+# Load the sibling CLI by its absolute path (the scripts also run outside the repo).
+_push_spec = importlib.util.spec_from_file_location("hm_push_component", PUSH)
+pack = importlib.util.module_from_spec(_push_spec)
+_push_spec.loader.exec_module(pack)
+
+
 def stage_composite(spec):
-    """Собирает временную staging-папку из parts (src-glob-relative-vendor, dest_rel)."""
-    stage = Path(tempfile.mkdtemp(prefix="pubvendor_stage_"))
+    stage = Path(tempfile.mkdtemp(prefix="pubvendor_stage_")).resolve()
+    try:
+        if _stage_parts(spec, stage):
+            return stage
+    except BaseException:
+        shutil.rmtree(stage)
+        raise
+    shutil.rmtree(stage)
+    return None
+
+
+def _stage_parts(spec, stage):
+    root = pack.checked_source(VENDOR)
     staged_any = False
     for part in spec["parts"]:
         src_rel, dest_rel = part[0], part[1]
@@ -199,8 +255,18 @@ def stage_composite(spec):
         # элементом (напр. claude-code-*.vsix: имя арх-зависимо, но хотя бы одна
         # сборка обязана быть, иначе уедет extension без панели Claude).
         required = part[2] if len(part) > 2 else (not is_glob)
-        matches = sorted(VENDOR.glob(src_rel)) if is_glob else \
-                  ([VENDOR / src_rel] if (VENDOR / src_rel).exists() else [])
+        pattern = Path(src_rel)
+        if pattern.is_absolute() or ".." in pattern.parts:
+            raise ValueError(f"source pattern outside vendor: {src_rel}")
+        # Check literal ancestors before the glob (including an optional missing match).
+        base = root
+        for name in pattern.parts:
+            if any(ch in name for ch in "*?["):
+                break
+            base = base / name
+            if pack._is_link(base):
+                raise ValueError(f"symlink/reparse point in vendor source: {base}")
+        matches = sorted(root.glob(src_rel)) if is_glob else ([base] if base.exists() else [])
         # Молчаливый silent-skip публиковал бы неполный составной артефакт
         # (напр. extension без claude-code.vsix) с кодом 0.
         if required and not matches:
@@ -210,13 +276,19 @@ def stage_composite(spec):
                 dst = stage / dest_rel / m.name
             else:
                 dst = stage / dest_rel
+            src_path = pack.checked_source(m, root=root)
             dst.parent.mkdir(parents=True, exist_ok=True)
-            if m.is_dir():
-                shutil.copytree(m, dst, dirs_exist_ok=True)
+            if src_path.is_dir():
+                files, _ = pack._walk_regular_files(src_path)
+                dst.mkdir(parents=True, exist_ok=True)
+                for src_file in files:
+                    target = dst / src_file.relative_to(src_path)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    pack.copy_source(src_file, target)
             else:
-                shutil.copy2(m, dst)
+                pack.copy_source(src_path, dst)
             staged_any = True
-    return (stage if staged_any else None)
+    return staged_any
 
 
 def main():
@@ -249,12 +321,23 @@ def main():
 
         if spec["kind"] == "single":
             src = VENDOR / spec["src"]
+            if pack._is_link(src):
+                raise ValueError(f"symlink/reparse point in vendor source: {src}")
             if not src.exists():
                 print(f"\n=== {rid}: нет в vendor/ ({spec['src']}) — SKIP ===")
                 results["skip_missing"].append(rid)
                 continue
             rc = run_push(rid, src, spec["name"], spec.get("prefix"), args.dry_run, plat)
         else:  # staged
+            need_dir = spec.get("require_dir")
+            if need_dir and not (VENDOR / need_dir).is_dir():
+                # Офлайн-бандл не собран в этом vendor/ (его кладёт свой сборщик) — это не
+                # провал публикации, а «нечего публиковать». Один манифест без дерева НЕ
+                # публикуем: запись реестра указывала бы на архив без содержимого.
+                print(f"\n=== {rid}: нет vendor/{need_dir}/ — SKIP"
+                      + (" (необязательный бандл)" if spec.get("optional") else "") + " ===")
+                results["skip_missing"].append(rid)
+                continue
             stage = stage_composite(spec)
             if not stage:
                 print(f"\n=== {rid}: нет частей в vendor/ — SKIP ===")

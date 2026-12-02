@@ -109,6 +109,142 @@ function Get-HmRealDirPath {
     finally { Close-HmDirHandle $h }
 }
 
+# --- Нормализация путей с кириллицей, не-ASCII и пробелами (A01) -----------------------------------
+
+function Test-HmPathNeedsJunction {
+    param([AllowEmptyString()][string]$Path)
+    if (-not $Path) { return $false }
+    if ($Path -match '\s') { return $true }
+    if ([regex]::IsMatch($Path, '[^\x00-\x7F]')) { return $true }
+    return $false
+}
+
+# $Path лежит внутри $Root (или совпадает с ним)? По тексту полного пути, без учёта регистра.
+function Test-HmPathInside([string]$Path, [string]$Root) {
+    if (-not $Path -or -not $Root) { return $false }
+    try {
+        $p = [System.IO.Path]::GetFullPath($Path).TrimEnd('\')
+        $r = [System.IO.Path]::GetFullPath($Root).TrimEnd('\')
+    } catch { return $false }
+    return ([string]::Equals($p, $r, [System.StringComparison]::OrdinalIgnoreCase) -or
+        $p.StartsWith($r + '\', [System.StringComparison]::OrdinalIgnoreCase))
+}
+
+function Ensure-HmSafeTempStaging {
+    $curTemp = if ($env:TEMP) { $env:TEMP } else { '' }
+    # Песочница тестов (HM_TEST_ROOT): TEMP вызывающего внутри неё сохраняется как есть. Ни общий каталог машины
+    # C:\Users\Public\hamidun-temp, ни перезапись $env:TEMP / $env:TMP тесту не нужны — они задели бы хост.
+    if ($env:HM_TEST_ROOT) {
+        if ($curTemp -and (Test-HmPathInside -Path $curTemp -Root $env:HM_TEST_ROOT)) { return $curTemp }
+        return (Join-Path $env:HM_TEST_ROOT 'hamidun-temp')
+    }
+    if (-not (Test-HmPathNeedsJunction -Path $curTemp)) {
+        return $curTemp
+    }
+    $sysDrive = if ($env:SystemDrive) { $env:SystemDrive } else { 'C:' }
+    $safeTemp = Join-Path $sysDrive 'Users\Public\hamidun-temp'
+    if ($env:HM_DRY_RUN -eq '1') {
+        return $safeTemp
+    }
+    try {
+        if (-not (Test-Path -LiteralPath $safeTemp)) {
+            [void][System.IO.Directory]::CreateDirectory($safeTemp)
+        }
+        $stAttr = [System.IO.File]::GetAttributes($safeTemp)
+        if (-not ([int]$stAttr -band [int][System.IO.FileAttributes]::Directory)) { return $curTemp }
+        if (Test-HmPathIsLink -Path $safeTemp -Attr $stAttr) { return $curTemp }
+        $acl = New-Object System.Security.AccessControl.DirectorySecurity
+        $acl.SetAccessRuleProtection($true, $false)
+        $inh = [System.Security.AccessControl.InheritanceFlags]"ContainerInherit, ObjectInherit"
+        $prp = [System.Security.AccessControl.PropagationFlags]::None
+        $allow = [System.Security.AccessControl.AccessControlType]::Allow
+        $full = [System.Security.AccessControl.FileSystemRights]::FullControl
+        foreach ($sidStr in @("S-1-5-18", "S-1-5-32-544")) {
+            $sid = New-Object System.Security.Principal.SecurityIdentifier($sidStr)
+            $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($sid, $full, $inh, $prp, $allow)))
+        }
+        Set-Acl -LiteralPath $safeTemp -AclObject $acl -ErrorAction Stop
+        $env:TEMP = $safeTemp
+        $env:TMP  = $safeTemp
+        return $safeTemp
+    } catch {
+        return $curTemp
+    }
+}
+
+function Initialize-HmSafeProfileJunction {
+    param(
+        [Alias('TargetProfile')]
+        [string]$UserProfile = '',
+        [string]$PublicProfile = ''
+    )
+    if (-not $UserProfile) {
+        $UserProfile = Get-HmProfileRoot
+        if (-not $UserProfile) { $UserProfile = $env:USERPROFILE }
+    }
+    if (-not $UserProfile) { return $null }
+
+    # Если путь не содержит пробелов и кириллицы — нормализация не требуется
+    if (-not (Test-HmPathNeedsJunction -Path $UserProfile)) {
+        $res = $UserProfile | Add-Member -MemberType NoteProperty -Name 'Path' -Value $UserProfile -PassThru -Force
+        $res = $res | Add-Member -MemberType NoteProperty -Name 'Created' -Value $false -PassThru -Force
+        return $res
+    }
+
+    if (-not $PublicProfile) {
+        $pub = if ($env:PUBLIC) { $env:PUBLIC } else { 'C:\Users\Public' }
+        $PublicProfile = $pub
+    }
+
+    $junctionPath = Join-Path $PublicProfile 'hamidun-home'
+    $targetReal   = ConvertTo-HmFullDirPath $UserProfile
+
+    # Безопасный mock/dry-run: не создаём физический junction при активном флаге HM_DRY_RUN
+    if ($env:HM_DRY_RUN -eq '1') {
+        $env:HM_SAFE_USERPROFILE = $junctionPath
+        Ensure-HmSafeTempStaging | Out-Null
+        $res = $junctionPath | Add-Member -MemberType NoteProperty -Name 'Path' -Value $junctionPath -PassThru -Force
+        $res = $res | Add-Member -MemberType NoteProperty -Name 'Created' -Value $true -PassThru -Force
+        return $res
+    }
+
+    if (Test-Path -LiteralPath $junctionPath) {
+        $isReparse = $false
+        try {
+            $attr = [System.IO.File]::GetAttributes($junctionPath)
+            $isReparse = [bool]([int]$attr -band [int][System.IO.FileAttributes]::ReparsePoint)
+        } catch { }
+
+        if ($isReparse) {
+            $currentReal = Get-HmRealDirPath -Dir $junctionPath
+            if ($currentReal -and [string]::Equals($currentReal.TrimEnd('\'), $targetReal.TrimEnd('\'), [System.StringComparison]::OrdinalIgnoreCase)) {
+                $env:HM_SAFE_USERPROFILE = $junctionPath
+                Ensure-HmSafeTempStaging | Out-Null
+                $res = $junctionPath | Add-Member -MemberType NoteProperty -Name 'Path' -Value $junctionPath -PassThru -Force
+                $res = $res | Add-Member -MemberType NoteProperty -Name 'Created' -Value $true -PassThru -Force
+                return $res
+            }
+            # Снимаем ТОЛЬКО саму ссылку, не трогая цель
+            try { (Get-Item -LiteralPath $junctionPath -Force).Delete() } catch { }
+        } else {
+            throw (New-Object System.IO.IOException("На месте junction $junctionPath находится обычный файл или каталог."))
+        }
+    }
+
+    # Создаём NTFS junction из-под администратора
+    $sysCmd = Join-Path ([Environment]::GetFolderPath("System")) "cmd.exe"
+    $cmdOut = & $sysCmd /d /c "mklink /J `"$junctionPath`" `"$targetReal`"" 2>&1
+    if (-not (Test-Path -LiteralPath $junctionPath)) {
+        throw (New-Object System.IO.IOException("Не удалось создать junction $junctionPath -> $targetReal : $cmdOut"))
+    }
+
+    $env:HM_SAFE_USERPROFILE = $junctionPath
+    Ensure-HmSafeTempStaging | Out-Null
+    $res = $junctionPath | Add-Member -MemberType NoteProperty -Name 'Path' -Value $junctionPath -PassThru -Force
+    $res = $res | Add-Member -MemberType NoteProperty -Name 'Created' -Value $true -PassThru -Force
+    return $res
+}
+
 # Каким должен быть НАСТОЯЩИЙ путь каталога $Dir, лежащего внутри опоры $Anchor: настоящий путь самой опоры (профиль
 # сам может быть ссылкой на другой диск — это решение администратора, ему верим) + остаток пути как написан.
 function Get-HmExpectedRealPath {
@@ -236,8 +372,14 @@ function Open-HmPinnedDir {
 # --- снос дерева ------------------------------------------------------------------------------------------------
 
 # Один шаг сноса записи: файл (или ссылка на файл), пустой каталог или ссылка на каталог. Повтор на «занято»
-# (антивирус и индексатор на мгновенье держат свежий файл) и снятие атрибута «только чтение» с самой записи — Remove-Item
-# -Force делал то же. Ссылка ли это, решает ВЫЗЫВАЮЩИЙ: Delete снимает ссылку, а не цель, только если вызвать его на ней.
+# (антивирус и индексатор на мгновенье держат свежий файл). Ссылка ли это, решает ВЫЗЫВАЮЩИЙ: Delete снимает ссылку, а не
+# цель, только если вызвать его на ней. «Только чтение» принадлежит ФАЙЛУ, а не записи каталога: снятый через наше имя он
+# снялся бы и у двойника по жёсткой ссылке за пределами наших каталогов, а число ссылок, прочитанное заранее, ничего не
+# говорит о том, во что имя разрешится в миг правки. Поэтому у ФАЙЛА атрибут не меняется никогда, при любом числе ссылок:
+# запись убирается по дескриптору самой записи (FILE_FLAG_OPEN_REPARSE_POINT) POSIX-удалением, которое «только чтение»
+# пропускает (FileDispositionInfoEx: DELETE | POSIX_SEMANTICS | IGNORE_READONLY_ATTRIBUTE, Windows 10 1809+, NTFS), а где
+# оно не прошло — отказ с причиной: атрибут и байты двойника не тронуты. Атрибут снимается только у КАТАЛОГА (у каталога
+# жёстких ссылок не бывает; SetAttributes на ссылке правит саму ссылку, не цель).
 function Remove-HmEntryOnce {
     param([Parameter(Mandatory = $true)][string]$Path, [Parameter(Mandatory = $true)][bool]$IsDir)
     $cleared = $false
@@ -249,18 +391,57 @@ function Remove-HmEntryOnce {
         catch [System.IO.FileNotFoundException], [System.IO.DirectoryNotFoundException] { return }
         catch [System.IO.PathTooLongException] { throw }
         catch [System.UnauthorizedAccessException], [System.IO.IOException] {
-            # «Только чтение» на файле даёт отказ в доступе, на каталоге — IOException с тем же текстом: снимаем атрибут у
-            # самой записи (SetAttributes на ссылке правит ссылку, не цель) и повторяем один раз, не засчитывая попытку.
+            # «Только чтение» на файле даёт отказ в доступе, на каталоге — IOException с тем же текстом.
             if (-not $cleared) {
-                $ro = $false
-                try {
-                    $a = [System.IO.File]::GetAttributes($Path)
-                    if ([int]$a -band [int][System.IO.FileAttributes]::ReadOnly) {
-                        [System.IO.File]::SetAttributes($Path, [System.IO.FileAttributes]([int]$a -bxor [int][System.IO.FileAttributes]::ReadOnly))
-                        $ro = $true
+                $a = $null
+                try { $a = [System.IO.File]::GetAttributes($Path) } catch { }
+                if ($null -ne $a -and ([int]$a -band [int][System.IO.FileAttributes]::ReadOnly)) {
+                    $cleared = $true
+                    # Системные вызовы — сборкой в памяти (Reflection.Emit, как Get-HmFsNative): ни компилятора, ни файла.
+                    # FileDispositionInfoEx (21, флаги 0x13) снимает и файл, и пустой каталог с атрибутом «только чтение»
+                    # без SetAttributes по пути; тип объекта сверяется по ТОМУ ЖЕ открытому дескриптору ($IsDir), поэтому
+                    # подложенный на место каталога файл с жёсткой ссылкой не теряет атрибут ReadOnly никогда.
+                    if (-not $script:HmRoNative) {
+                        $an  = New-Object System.Reflection.AssemblyName('HmRoNative')
+                        $asm = [AppDomain]::CurrentDomain.DefineDynamicAssembly($an, [System.Reflection.Emit.AssemblyBuilderAccess]::Run)
+                        $tb  = $asm.DefineDynamicModule('HmRoNative').DefineType('HmRoNative.Native', [System.Reflection.TypeAttributes]'Public, Class, Abstract, Sealed')
+                        $dia = [System.Runtime.InteropServices.DllImportAttribute]
+                        $fields = [System.Reflection.FieldInfo[]]@($dia.GetField('SetLastError'), $dia.GetField('CharSet'), $dia.GetField('ExactSpelling'))
+                        foreach ($s in @(
+                            @('CreateFileW', [IntPtr], [Type[]]@([string], [uint32], [uint32], [IntPtr], [uint32], [uint32], [IntPtr])),
+                            @('GetFileInformationByHandle', [bool], [Type[]]@([IntPtr], [IntPtr])),
+                            @('SetFileInformationByHandle', [bool], [Type[]]@([IntPtr], [int], [IntPtr], [uint32])),
+                            @('CloseHandle', [bool], [Type[]]@([IntPtr])))) {
+                            $mb = $tb.DefineMethod($s[0], [System.Reflection.MethodAttributes]'Public, Static, PinvokeImpl', $s[1], [Type[]]$s[2])
+                            $mb.SetCustomAttribute((New-Object System.Reflection.Emit.CustomAttributeBuilder($dia.GetConstructor([Type[]]@([string])),
+                                [object[]]@('kernel32.dll'), $fields, [object[]]@($true, [System.Runtime.InteropServices.CharSet]::Unicode, $true))))
+                        }
+                        $script:HmRoNative = $tb.CreateType()
                     }
-                } catch { }
-                if ($ro) { $cleared = $true; $try--; continue }
+                    $RN = $script:HmRoNative
+                    $gone = $false
+                    $h = $RN::CreateFileW($Path, [uint32]0x00010080, [uint32]7, [IntPtr]::Zero, [uint32]3, [uint32]0x02200000, [IntPtr]::Zero)
+                    if ($h -ne [IntPtr](-1)) {
+                        $finfo = [System.Runtime.InteropServices.Marshal]::AllocHGlobal(52)
+                        $info  = [System.Runtime.InteropServices.Marshal]::AllocHGlobal(4)
+                        try {
+                            if ($RN::GetFileInformationByHandle($h, $finfo)) {
+                                $attrH = [System.Runtime.InteropServices.Marshal]::ReadInt32($finfo, 0)
+                                $dirH  = [bool]($attrH -band 0x10)
+                                if ($dirH -eq $IsDir) {
+                                    [System.Runtime.InteropServices.Marshal]::WriteInt32($info, 0x13)
+                                    $gone = $RN::SetFileInformationByHandle($h, 21, $info, [uint32]4)
+                                }
+                            }
+                        } finally {
+                            [System.Runtime.InteropServices.Marshal]::FreeHGlobal($info)
+                            [System.Runtime.InteropServices.Marshal]::FreeHGlobal($finfo)
+                            [void]$RN::CloseHandle($h)
+                        }
+                    }
+                    if ($gone) { return }
+                    throw (New-Object System.UnauthorizedAccessException("отказ: на записи стоит атрибут «только чтение», а убрать её без смены метаданных (FileDispositionInfoEx) не вышло: $Path"))
+                }
             }
             # Отказ по правам повторять незачем; «занято» (антивирус, индексатор) проходит само.
             $real = $_.Exception

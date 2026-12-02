@@ -169,6 +169,7 @@ if (orphan.length) {
 const rulesDir = path.join(C, 'rules');
 let refsTotal = 0;
 const broken = new Set();
+const optionalMissing = new Set();
 if (fs.existsSync(rulesDir)) {
   for (const f of fs.readdirSync(rulesDir).filter((x) => x.endsWith('.md'))) {
     const text = fs.readFileSync(path.join(rulesDir, f), 'utf8');
@@ -179,7 +180,14 @@ if (fs.existsSync(rulesDir)) {
       if (ref.includes('${')) { broken.add(ref); continue; }
       const rel = ref.replace(/^~[\\/]?/, '').replace(/^\.claude[\\/]/, '');
       const cand = [path.join(C, rel), path.join(PACK, rel), path.join(C, ref.replace(/^~[\\/]\.claude[\\/]/, ''))];
-      if (!cand.some((p) => fs.existsSync(p))) broken.add(ref);
+      if (!cand.some((p) => fs.existsSync(p))) {
+        const base = path.basename(ref).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (new RegExp(`Если[^\\n]*\`${base}\`[^\\n]*нет`, 'i').test(text)) {
+          optionalMissing.add(ref);
+        } else {
+          broken.add(ref);
+        }
+      }
     }
   }
 }
@@ -188,6 +196,10 @@ if (broken.size) {
     [...broken].slice(0, 4).map((s) => s.slice(0, 60)).join(' · '));
 } else if (refsTotal) {
   ok.push(`ссылки на скрипты в правилах разрешаются: ${refsTotal}`);
+}
+if (optionalMissing.size) {
+  notes.push(`в правилах ${optionalMissing.size} опциональных скриптов с документированным фолбэком: ` +
+    [...optionalMissing].slice(0, 4).join(' · '));
 }
 
 /* ---------- 4. Хуки: описаны в правилах, но не подключены ---------- */

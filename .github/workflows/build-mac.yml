@@ -4,8 +4,11 @@ name: Build macOS (.dmg)
 # на облачном macOS-раннере GitHub. Лёгкая (стриминговая) редакция — в build-mac-lite.yml.
 # Запуск: вкладка Actions -> "Build macOS (.dmg)" -> Run workflow.
 #
-# Подпись и нотаризация ЕСТЬ: .app подписывает Developer ID и нотаризует electron-builder
-# (шаг «Build .dmg»), финальный том собирает и подписывает шаг «Assemble final dmg».
+# Подпись и нотаризация ЕСТЬ: .app подписывает Developer ID electron-builder (шаг «Build»),
+# нотаризует и стейплит отдельный шаг «Notarize .app» (на ручном запуске — обязательно),
+# финальный том собирает и подписывает шаг «Assemble final dmg». Сам dmg на нотаризацию
+# НЕ отправляется: на томе лежит vendor/ с чужими неподписанными бинарями, Apple такой том
+# отклоняет по построению, а Gatekeeper проверяет тикет запускаемого .app.
 # Готовый .dmg (~2.7 ГБ) в ассет GitHub Release не влезает (лимит 2 GiB) — он уезжает
 # в Reg.ru S3, а Release создаётся УКАЗАТЕЛЕМ на S3-ссылку с sha256.
 
@@ -21,6 +24,17 @@ on:
           имя боевого сервера ещё оставалось в описании навыка озвучки.
         required: false
         default: ''
+      require_notarization:
+        description: >-
+          Нотаризация .app обязательна: без вердикта Apple «Accepted» и застейпленного
+          тикета сборка падает и в S3 ничего не уходит. Снимай галочку только осознанно —
+          например, Apple отвечает 403, пока в developer.apple.com не принято обновлённое
+          соглашение. Тогда .app отправляется на нотаризацию «как получится», а dmg уходит
+          подписанным Developer ID, но без тикета: у человека — «повреждено» до правого
+          клика → «Открыть» (инструкция лежит на томе).
+        type: boolean
+        required: false
+        default: true
   # Обкатка до мержа: workflow_dispatch берёт файл только из main, поэтому пробная
   # сборка идёт пушем в mac-offline/*. Такой прогон льёт dmg в vibecoding/downloads/test/
   # и Release не создаёт — боевая ссылка меняется только ручным запуском из main.
@@ -182,26 +196,15 @@ jobs:
           "$G/bin/git" clone -q --depth 1 https://github.com/desktop/dugite-native.git d && echo "https-clone OK"
           echo "ВШИТЫЙ GIT РАБОТАЕТ на $(uname -m)"
 
-      # Записываем App Store Connect API-ключ (.p8) из secret в файл для notarytool.
-      # Секрет — через env-блок, НЕ интерполяцией в run-текст (анти-паттерн: значение
-      # попадает в сгенерированный скрипт шага; при set -x/ошибке шаблона риск утечки).
-      - name: Prepare notarization API key
-        env:
-          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/asc"
-          printf '%s' "$APPLE_API_KEY_P8" | base64 --decode > "$RUNNER_TEMP/asc/AuthKey.p8"
-          echo "APPLE_API_KEY=$RUNNER_TEMP/asc/AuthKey.p8" >> "$GITHUB_ENV"
-
-      - name: Build .dmg (Developer ID signed + notarized, universal full-offline)
+      # electron-builder здесь только ПОДПИСЫВАЕТ .app ("notarize": false в package.json с 9f6b1f1:
+      # отказ Apple с HTTP 403 ронял сборку целиком). Нотаризация — отдельным шагом ниже, поэтому
+      # ни ключа App Store Connect, ни его идентификаторов этому шагу не дано: он исполняет
+      # electron-builder со всем деревом зависимостей, и читать ключ им незачем (S-9).
+      - name: Build .app/.dmg (Developer ID signed, universal full-offline)
         env:
           # Подпись: electron-builder возьмёт .p12 из CSC_LINK (base64) + пароль.
           CSC_LINK: ${{ secrets.APPLE_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.APPLE_CSC_KEY_PASSWORD }}
-          # Нотаризация через notarytool + App Store Connect API-ключ.
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: npx electron-builder --mac --universal --publish never
 
       # Гейт fuse. Хук afterPack (tools/after-pack.js) гасит RunAsNode, NODE_OPTIONS и --inspect
@@ -210,17 +213,120 @@ jobs:
       - name: Gate — fuses выключены в .app (RunAsNode, NODE_OPTIONS, --inspect)
         run: node tools/verify-fuses.js release/mac-universal
 
-      # electron-builder нотаризовал+застейплил ЧИСТЫЙ .app (без vendor — иначе notary
-      # ругается на неподписанные .so в .whl). Финальный dmg с офлайн-vendor собираем
-      # САМИ через hdiutil: том нужного размера (electron-builder сайзит только под .app
-      # → ENOSPC на 1ГБ vendor). Нотаризованный app запускается чисто; dmg подписываем
-      # Developer ID (сам dmg не нотаризуем — vendor бы завалил, а app и так застейплен).
+      # Записываем App Store Connect API-ключ (.p8) из secret в файл для notarytool — ПОСЛЕ сборки:
+      # шагам с чужим кодом (npm ci, electron-builder) он не виден, а убирается до заливки (pip, boto3).
+      # Секрет — через env-блок, НЕ интерполяцией в run-текст (анти-паттерн: значение
+      # попадает в сгенерированный скрипт шага; при set -x/ошибке шаблона риск утечки).
+      - name: Prepare notarization API key
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$APPLE_API_KEY_P8" | base64 --decode > "$RUNNER_TEMP/asc/AuthKey.p8"
+          echo "APPLE_API_KEY=$RUNNER_TEMP/asc/AuthKey.p8" >> "$GITHUB_ENV"
+
+      # Нотаризуется САМ .app: zip через `ditto --keepParent` (рецепт Apple — сохраняет симлинки
+      # фреймворков и атрибуты) → `notarytool submit --wait` → статус ОБЯЗАН быть «Accepted» (код
+      # возврата notarytool вердикта не несёт) → `stapler staple` → `stapler validate`.
+      # Прежняя «нотаризация» отправляла ПОЛНЫЙ офлайн-dmg: Apple отклоняет его по построению
+      # (vendor/ с чужими неподписанными .so, node, git), а ошибка глоталась `|| echo WARN` — так
+      # 19.10.2026 в раздачу ушёл dmg с ненотаризованным .app.
+      # Ручной запуск (боевой ключ S3): нотаризация обязательна — нет «Accepted» → шаг падает, и dmg
+      # не заливается; осознанный обход — вход require_notarization=false. Пробный push в
+      # mac-offline/** нотаризует «как получится» и пишет причину в лог и в сводку прогона.
+      - name: Notarize .app (zip → notarytool → staple)
+        env:
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          HM_NOTARIZE_REQUIRED: ${{ github.event_name == 'workflow_dispatch' && inputs.require_notarization && '1' || '0' }}
+        run: |
+          set -euo pipefail
+          N="$RUNNER_TEMP/hm-notarize"; rm -rf "$N"; mkdir -p "$N"
+          # Сводка журнала Apple: статус и первые замечания (путь файла + текст) — именно по ним
+          # чинится отказ, а не по «Invalid» без подробностей.
+          cat > "$N/summary.py" <<'PY'
+          import json, os, sys
+          p = sys.argv[1]
+          if not (os.path.exists(p) and os.path.getsize(p)):
+              print("  (журнала нотаризации нет)")
+              sys.exit(0)
+          try:
+              d = json.load(open(p, encoding="utf-8"))
+          except Exception as e:
+              print("  (журнал нотаризации не разобрался: %s)" % e)
+              sys.exit(0)
+          print("  журнал Apple: status=%s | %s" % (d.get("status"), d.get("statusSummary")))
+          issues = d.get("issues") or []
+          for i in issues[:25]:
+              print("   - [%s] %s: %s" % (i.get("severity"), i.get("path"), i.get("message")))
+          if len(issues) > 25:
+              print("   ... ещё замечаний: %d" % (len(issues) - 25))
+          PY
+          jget() { python3 -c 'import json,sys
+          try:
+              v = json.load(open(sys.argv[1], encoding="utf-8")).get(sys.argv[2], "")
+          except Exception:
+              v = ""
+          print(v if isinstance(v, str) else "")' "$1" "$2"; }
+          notar_fail() {
+            if [ "${HM_NOTARIZE_REQUIRED:-0}" = "1" ]; then
+              echo "::error::нотаризация .app: $1"
+              echo "Ручной запуск требует нотаризацию. Осознанный обход — перезапуск с require_notarization=false."
+              echo "- Нотаризация .app: **ПРОВАЛ** — $1" >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            echo "::warning::нотаризация .app: $1 — dmg соберётся БЕЗ тикета (нотаризация на этом прогоне не обязательна)."
+            echo "- Нотаризация .app: не выполнена — $1" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          APP="release/mac-universal/Hamidun Setup.app"
+          [ -d "$APP" ] || { echo "::error::нет .app от electron-builder: $APP"; exit 1; }
+          if [ ! -s "${APPLE_API_KEY:-}" ] || [ -z "${APPLE_API_KEY_ID:-}" ] || [ -z "${APPLE_API_ISSUER:-}" ]; then
+            notar_fail "нет ключа App Store Connect (секреты APPLE_API_KEY_P8 / APPLE_API_KEY_ID / APPLE_API_ISSUER)"
+          fi
+          # Отправлять имеет смысл только целую подпись: иначе Apple через 10 минут ожидания вернёт
+          # Invalid, а здесь то же видно за секунду.
+          codesign --verify --deep --strict --verbose=2 "$APP" || notar_fail "подпись .app не прошла codesign --verify --deep --strict"
+          ZIP="$N/Hamidun-Setup-app.zip"
+          ditto -c -k --keepParent "$APP" "$ZIP"
+          echo "zip для нотаризации: $(du -h "$ZIP" | cut -f1)"
+          RC=0
+          xcrun notarytool submit "$ZIP" --key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" \
+            --wait --timeout 2h --output-format json > "$N/submit.json" 2> "$N/submit.err" || RC=$?
+          ID="$(jget "$N/submit.json" id)"
+          STATUS="$(jget "$N/submit.json" status)"
+          echo "notarytool: код $RC, id ${ID:-—}, статус ${STATUS:-нет ответа}"
+          if [ -s "$N/submit.err" ]; then head -n 20 "$N/submit.err" | sed 's/^/  stderr: /'; fi
+          if [ -n "$ID" ]; then
+            xcrun notarytool log "$ID" --key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" "$N/log.json" >/dev/null 2>&1 \
+              || echo "  (журнал нотаризации получить не удалось)"
+          fi
+          python3 "$N/summary.py" "$N/log.json"
+          [ -n "$STATUS" ] || notar_fail "notarytool не получил вердикта Apple (код $RC) — причина в stderr выше (403 = не принято соглашение в developer.apple.com)"
+          [ "$STATUS" = "Accepted" ] || notar_fail "Apple вернул «$STATUS» (id ${ID:-—}) — причины в журнале выше"
+          xcrun stapler staple "$APP" || notar_fail "stapler staple не прикрепил тикет к .app"
+          xcrun stapler validate "$APP" || notar_fail "stapler validate не подтвердил тикет на .app"
+          # Вердикт Gatekeeper — для журнала (решение уже принято тикетом выше): тот же вопрос macOS
+          # задаст при первом запуске у человека.
+          if spctl --assess --type execute -vv "$APP" > "$N/spctl.txt" 2>&1; then
+            echo "Gatekeeper: .app принят"
+          else
+            echo "::warning::Gatekeeper (spctl) на раннере не принял .app — проверь вывод ниже"
+          fi
+          sed 's/^/  spctl: /' "$N/spctl.txt"
+          echo "HM_APP_NOTARIZED=1" >> "$GITHUB_ENV"
+          echo "- Нотаризация .app: Accepted${ID:+ (id $ID)}, тикет застейплен" >> "$GITHUB_STEP_SUMMARY"
+          echo "OK: .app нотаризован (Accepted) и застейплен."
+
+      # Финальный dmg с офлайн-vendor собираем САМИ через hdiutil: том нужного размера
+      # (electron-builder сайзит только под .app → ENOSPC на 1ГБ vendor). Нотаризованный и
+      # застейпленный шагом выше .app запускается чисто; том подписываем Developer ID, а на
+      # нотаризацию его НЕ отправляем никогда — vendor/ с чужими бинарями Apple не примет.
       - name: Assemble final dmg (notarized app + offline vendor)
         env:
           APPLE_CSC_LINK: ${{ secrets.APPLE_CSC_LINK }}
           APPLE_CSC_KEY_PASSWORD: ${{ secrets.APPLE_CSC_KEY_PASSWORD }}
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           # Идентификатор подписи несёт ЮРИДИЧЕСКОЕ ИМЯ владельца. Открытым текстом
           # в публичном репозитории ему не место, поэтому он приходит секретом —
           # GitHub заодно маскирует его в логах сборки.
@@ -236,8 +342,15 @@ jobs:
           echo "archs: $EXEARCHS"
           echo "$EXEARCHS" | grep -q arm64  || { echo "FATAL: нет arm64 слайса"; exit 1; }
           echo "$EXEARCHS" | grep -q x86_64 || { echo "FATAL: нет x86_64 слайса — .app не universal"; exit 1; }
-          echo "=== staple нотаризации на .app ==="
-          xcrun stapler validate "$APP" && echo "STAPLED OK" || echo "WARN: staple не подтверждён (app всё равно нотаризован в БД Apple)"
+          echo "=== тикет нотаризации на .app ==="
+          # Нотаризован шагом выше — тикет обязан быть на месте (падение здесь = .app изменён после staple).
+          # Не нотаризован (пробный прогон или осознанный обход) — громко, но дальше: решение уже принято там.
+          if [ "${HM_APP_NOTARIZED:-0}" = "1" ]; then
+            xcrun stapler validate "$APP"
+            echo "STAPLED OK"
+          else
+            echo "::warning::.app НЕ нотаризован — Gatekeeper у человека напишет «повреждено» (лечится инструкцией на томе)."
+          fi
           # keychain для подписи dmg (кейчейн electron-builder уже мог быть удалён)
           KC="$RUNNER_TEMP/dmgsign.keychain-db"; KP="hmpw$RANDOM"
           security create-keychain -p "$KP" "$KC"
@@ -298,13 +411,21 @@ jobs:
             *"Developer ID Application"*) echo "OK: dmg подписан Developer ID." ;;
             *) echo "::error::dmg подписан НЕ Developer ID (${AUTH:-подписант не определён}) — у человека это даст «повреждено»."; exit 1 ;;
           esac
-          if [ -s "${APPLE_API_KEY:-}" ] && [ -n "${APPLE_API_KEY_ID:-}" ]; then
-            echo "=== Попытка нотаризации через notarytool ==="
-            xcrun notarytool submit "$OUT" --key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" --wait \
-              && xcrun stapler staple "$OUT" \
-              || echo "WARN: notarytool вернул ошибку (например, нужно принять обновлённое соглашение в developer.apple.com/account) — DMG подписан сертификатом Developer ID"
-          fi
+          # Полный офлайн-dmg на нотаризацию НЕ отправляется — ни здесь, ни где-либо ещё: vendor/ на томе
+          # несёт чужие неподписанные бинари (.so в колёсах, node, git), Apple отклоняет такой том по
+          # построению, и попытка лишь съедала 10-30 минут и печатала ложный WARN. Запускаемый .app
+          # нотаризован и застейплен отдельно, том подписан Developer ID — этого Gatekeeper и ждёт.
           ls -la "$OUT"
+
+      # Ключ App Store Connect дальше не нужен: заливка ниже ставит и исполняет boto3, читать ключ
+      # ей незачем. Шаг стоит после сборки тома (там только codesign и hdiutil, чужого кода нет), а не
+      # сразу за нотаризацией — между гейтом fuse и сборкой тома условных шагов быть не должно.
+      # always() — чтобы ключ не пережил и упавшую нотаризацию или сборку тома.
+      - name: Drop notarization API key from the runner
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/asc"
+          echo "APPLE_API_KEY=" >> "$GITHUB_ENV"
 
       # Universal dmg ~2.7 ГБ > 2 GiB — лимит ассета GitHub Release (HTTP 422). Заливаем
       # напрямую в Reg.ru S3 (без лимита, основное RU-зеркало). boto3 upload_file = multipart

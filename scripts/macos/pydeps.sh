@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 set -uo pipefail
+# UTF-8 для каждого запуска Python в этом шаге — до любого python/pip (зеркало pydeps.ps1). У
+# приложения, запущенного из Finder/Dock, локаль бывает пустой (C/POSIX), и тогда вывод и чтение
+# файлов шли бы не в UTF-8.
+export PYTHONUTF8=1
+export PYTHONIOENCODING=utf-8
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; source "$DIR/_lib.sh"
 
 # Пин подписи python.pkg ДО root-запуска installer (fail-closed, THREAT-MODEL round-4):
@@ -7,7 +12,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; source "$DIR/_lib.sh"
 # Installer с ТОЧНЫМ Team ID Python Software Foundation. Подтверждено сетью (2026-07):
 # начиная с Python 3.11.4/3.12.0b1 установщики python.org подписаны сертификатами PSF
 # c Apple Developer ID BMM5U3QVKW (python.org/downloads + docs.python.org/3/using/mac.html;
-# мы ставим 3.12.7 > 3.11.4). Не подтвердится — fail-closed стоп.
+# мы ставим 3.12.10 > 3.11.4). Не подтвердится — fail-closed стоп.
 PYTHON_TEAM_ID='BMM5U3QVKW'
 
 # Предпочитаем bundled Python 3.12 (под него собраны wheels).
@@ -31,7 +36,8 @@ else
     PY="$P3"
   else
     echo "Скачиваю Python с python.org..."
-    PKG="/tmp/python.pkg"; dl "https://www.python.org/ftp/python/3.12.7/python-3.12.7-macos11.pkg" "$PKG" || exit 1
+    # Версия — та же, что у вшитого pkg и колёс (tools/fetch-vendor-mac.sh, 3.12.10).
+    PKG="/tmp/python.pkg"; dl "https://www.python.org/ftp/python/3.12.10/python-3.12.10-macos11.pkg" "$PKG" || exit 1
     # verify + install атомарно под root на staged копии (Codex P1) — окна подмены /tmp
     # между verify и install нет (PSF Team ID, fail-closed) — см. PYTHON_TEAM_ID выше.
     if ! admin_run /bin/sh -c "$HM_PKG_INSTALL_SH" hm_pkg_install "$PKG" "$PYTHON_TEAM_ID"; then
@@ -76,9 +82,15 @@ WH="${HM_VENDOR:-}/pywheels"
 # чуть более старая готовая (так бывает на старых macOS).
 PYDEPS_POLICY="$(hm_build_policy "$(arch_tag)" "$(hm_rosetta_flag)" "$(hm_clt_flag)")"
 PIP_BUILD_OPTS="--prefer-binary"
+# 1 — текущие опции pip запрещают компиляцию (--only-binary=:all:). Тогда отказ «нет готовой
+# сборки» — не красный провал, а поштучная установка (pydeps_fail). Ставится политикой ниже и
+# запасной установкой из интернета (там компиляции нет ни в каком режиме).
+PIP_WHEELS_ONLY=0
+PIP_SDIST_OK=""
 case "$PYDEPS_POLICY" in
   wheels-only:*)
     hm_build_policy_note "$PYDEPS_POLICY"
+    PIP_WHEELS_ONLY=1
     PIP_BUILD_OPTS="--only-binary=:all:"
     # Исключение — только чистый Python: заведомо чистые (pyaes, у которого на PyPI ТОЛЬКО
     # исходники, — зависимость Telethon; нужен и без вшитого набора) плюс вшитые архивы,
@@ -89,6 +101,19 @@ case "$PYDEPS_POLICY" in
     ;;
 esac
 PIP_PARTIAL=""   # библиотеки без готовой сборки, пока остальные встали (см. pydeps_per_library)
+
+# Опции запасной установки из интернета (офлайн-набор не сложился): ТОЛЬКО готовые сборки — в
+# ЛЮБОМ режиме, и на Apple Silicon с инструментами разработчика тоже. Именно там шла компиляция
+# pikepdf и cryptography из исходников (CMake, Rust), которая падала или висела часами (живые
+# случаи 08.09–18.10.2026): готового колеса под эту macOS и этот Python не нашлось, и pip уходил
+# собирать. Исключение — тот же проверенный чистый Python, что
+# и в режиме «только готовые» (pyaes и вшитые архивы без компилируемого кода). Порядок флагов
+# важен: --no-binary после --only-binary снимает запрет только с перечисленных имён.
+pydeps_wheels_only_opts() {
+  local exempt="${PIP_SDIST_OK:-}"
+  [ -n "$exempt" ] || exempt="$(hm_pip_exempt_sdists "$WH")"
+  printf '%s' "--only-binary=:all:${exempt:+ --no-binary=$exempt}"
+}
 
 # Доводка рантайма: маркетплейсы плагинов, зависимости dev-browser, интерпретатор для
 # MCP. Скрипт лежит в паке, но зовут его только из config.sh — а config идёт РАНЬШЕ нас
@@ -118,6 +143,7 @@ pydeps_skip_no_prebuilt() {
   PIP_MISSING="${PIP_MISSING_ALL:-$(hm_pip_missing_names "$PIPLOG")}"
   case "$PYDEPS_POLICY" in
     wheels-only:no-clt) PIP_WHY="без инструментов разработчика (Xcode Command Line Tools) их пришлось бы компилировать, а на этом Mac нечем" ;;
+    allow-build) PIP_WHY="при докачке из интернета установщик не компилирует библиотеки: сборка из исходников (CMake, Rust) посреди установки падала или длилась часами" ;;
     *) PIP_WHY="на Mac с процессором Intel их пришлось бы компилировать из исходников: на обычном Mac для этого нет инструментов, а попытка только грела бы компьютер" ;;
   esac
   echo "--------------------------------------------------------------"
@@ -162,7 +188,7 @@ pydeps_per_library() {
       continue
     fi
     kind="$(hm_pip_failure_kind "$PIPLOG")"
-    if [ "$kind" != "no-wheel" ]; then return 1; fi
+    if [ "$kind" != "no-wheel" ] && [ "$kind" != "build" ]; then return 1; fi
     failed="${failed:+$failed,}$name"
   done <<EOF_REQ
 $(hm_requirement_lines "$REQ")
@@ -182,8 +208,10 @@ EOF_REQ
 pydeps_fail() {
   echo "Часть библиотек не установилась."
   PIP_FAIL_KIND="$(hm_pip_failure_kind "$PIPLOG")"
-  case "$PYDEPS_POLICY:$PIP_FAIL_KIND" in
-    wheels-only:*:no-wheel)
+  # «Нет готовой сборки» разбирается поштучно везде, где компиляция запрещена: в режиме «только
+  # готовые» И в запасной установке из интернета (PIP_WHEELS_ONLY=1 в обоих случаях).
+  case "$PIP_WHEELS_ONLY:$PIP_FAIL_KIND" in
+    1:no-wheel|*:build)
       # Не «всё или ничего»: сначала пробуем по одной. 0 — дальше (браузеры, рантайм, итог).
       if pydeps_per_library; then return 0; fi
       PIP_FAIL_KIND="$(hm_pip_failure_kind "$PIPLOG")"   # причина — по последней попытке
@@ -205,6 +233,13 @@ if [ -n "${HM_VENDOR:-}" ] && [ -d "$WH" ]; then
   # чтобы вшитые колёса всё равно использовались, сеть докачивает только дыры.
   if ! pip_run "$PY" -m pip install --user --break-system-packages --no-index --find-links "$WH" $PIP_BUILD_OPTS -r "$REQ"; then
     echo "  Встроенных библиотек под Mac на $(hm_arch_human) хватило не на всё — докачиваю недостающее из интернета..."
+    # Запасная установка — только готовые сборки в любом режиме (pydeps_wheels_only_opts выше);
+    # поштучная установка после отказа (pydeps_per_library) идёт с теми же опциями.
+    PIP_BUILD_OPTS="$(pydeps_wheels_only_opts)"
+    PIP_WHEELS_ONLY=1
+    if [ "$PYDEPS_POLICY" = "allow-build" ]; then
+      echo "  Из интернета ставлю только готовые сборки: компилировать библиотеки на этом Mac установщик не будет."
+    fi
     "$PY" -m pip install --user --break-system-packages --upgrade pip >/dev/null 2>&1 || true
     # Причину провала судим по ОНЛАЙН-попытке: офлайн-отказ «нет версии» здесь ожидаем
     # и не должен выдать сетевой сбой за «нет готовой сборки».

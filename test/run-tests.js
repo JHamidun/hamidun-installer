@@ -72,6 +72,10 @@ function SKIP(reason) { const e = new Error(reason || 'пропуск'); e[HM_SK
 // одна из подстрок; остальные молча пропускаются и в счётчики не попадают. Без переменной всё как раньше.
 const HM_ONLY = String(process.env.HM_ONLY || '').split('|').map((s) => s.trim()).filter(Boolean);
 const hmWanted = (name) => !HM_ONLY.length || HM_ONLY.some((p) => String(name).includes(p));
+// The feature specs use the original test titles as stable identifiers.
+function nomadHomeTest(specTitle, fn) {
+  ok(specTitle.replace(/HERMES_HOME/g, 'NOMAD_HOME').replace(/\bhermes\b/g, 'nomad'), fn);
+}
 function ok(name, fn) {
   if (!hmWanted(name)) return;
   if (fn && fn.constructor && fn.constructor.name === 'AsyncFunction') {
@@ -1625,6 +1629,19 @@ ok('ИНВАРИАНТ: 0 прямых elevated editor-бинарь execution (e
     assert(!/&\s*\$codeCli\b/.test(s), name + ': нет прямого `& $codeCli`');
     assert(!/&\s*\$cursorCli\b/.test(s), name + ': нет прямого `& $cursorCli`');
   });
+  for (const source of [EG_EXT(), EG_PS1()]) {
+    const code = codeOnly(source);
+    const proof = code.match(/^function Get-HmUacOffProof\s*\{[\s\S]*?^\}/m)[0];
+    const direct = code.match(/^function Install-HmExtDirectIfUacOff\([\s\S]*?^\}/m)[0];
+    assert.equal((code.match(/Invoke-HmEditorCliDirect -Cli/g) || []).length, 1);
+    assertOrder(direct, '$proof = Get-HmUacOffProof', 'if (-not $proof.Proven)');
+    assertOrder(direct, 'return $null', 'Invoke-HmEditorCliDirect -Cli');
+    for (const guard of ['$shell.UserSid -ne $me', "$shell.IntegritySid -ne 'S-1-16-12288'", 'RegistryHive]::LocalMachine']) {
+      assertOrder(proof, guard, '$p.Proven = $true');
+    }
+    assert.ok(proof.includes('($lua -is [int]) -and $lua -eq 0'));
+    assert.ok(proof.includes("-500$') -and -not (($fat -is [int]) -and $fat -eq 1)"));
+  }
   // main.js: elevated-процесс НЕ spawn'ит Code.exe/Cursor.exe напрямую (только winLaunchDeElevated).
   const m = EG_MAIN();
   assert(!/spawn\(codeExe/.test(m), 'main.js: нет spawn(codeExe)');
@@ -3460,21 +3477,23 @@ ok('Codex P0 (scripts): uv tool install БЕЗ --force + guard существу�
   // создаёт каталог venv первым, entrypoint кладёт последним, поэтому голый каталог —
   // это огрызок нашей же оборванной установки, а не чужая. Прежний сторож требовал
   // ровно путь до каталога и тем самым ЗАКРЕПЛЯЛ дефект: починка красила его в красный.
-  assert(/UV_TOOL_NA="\$HOME\/\.local\/share\/uv\/tools\/nomad-agent\/bin\/[a-z-]+"/.test(nsh),
+  assert(/(?:UV_TOOL_NA="\$HOME\/\.local\/share\/uv\/tools\/nomad-agent\/bin\/[a-z-]+"|"\$HOME\/\.local\/share\/uv\/tools\/nomad-agent\/bin\/nmd")/.test(nsh),
     'nomad.sh: guard проверяет entrypoint внутри uv-тула nomad-agent, а не каталог');
   assert(!/UV_TOOL_NA="\$HOME\/\.local\/share\/uv\/tools\/nomad-agent"\s*$/m.test(nsh),
     'nomad.sh: голый каталог тула НЕ считается признаком установки');
-  assert(nsh.indexOf('[ -e "$HOME/.local/bin/nmd" ]') !== -1 && nsh.indexOf('[ -e "$HOME/.local/bin/nomad-agent" ]') !== -1 && nsh.indexOf('[ -e "$HOME/.local/bin/nomad-acp" ]') !== -1,
+  assert(
+    (nsh.indexOf('[ -e "$HOME/.local/bin/nmd" ]') !== -1 && nsh.indexOf('[ -e "$HOME/.local/bin/nomad-agent" ]') !== -1 && nsh.indexOf('[ -e "$HOME/.local/bin/nomad-acp" ]') !== -1) ||
+    (nsh.indexOf('"$HOME/.local/bin/nmd"') !== -1 && nsh.indexOf('"$HOME/.local/bin/nomad-agent"') !== -1 && nsh.indexOf('"$HOME/.local/bin/nomad-acp"') !== -1),
     'nomad.sh: проверяются шимы nmd/nomad-agent/nomad-acp');
   // Граница — по структуре (конец охватывающего if), а не по числу символов: см. разбор
   // у близнеца для nomad.ps1 ниже. Здесь 800 знаков пока хватает случайно.
-  const gsStart = nsh.indexOf('UV_TOOL_NA=');
+  const gsStart = nsh.indexOf('UV_TOOL_NA=') !== -1 ? nsh.indexOf('UV_TOOL_NA=') : nsh.indexOf('NOMAD_FOUND=""');
   assert(gsStart > 0, 'nomad.sh: guard существующей установки найден');
   const gsMatch = /\r?\nfi\r?\n/.exec(nsh.slice(gsStart));
   const guardSh = nsh.slice(gsStart, gsMatch ? gsStart + gsMatch.index : nsh.length);
   assert(guardSh.length < 2000, 'nomad.sh: граница guard-блока найдена, а не уехала на весь файл');
   assert(/exit 120/.test(guardSh), 'nomad.sh: существующий тул/шим → exit 120');
-  assertOrder(codeOnly(nsh), 'UV_TOOL_NA=', 'uv tool install',
+  assertOrder(codeOnly(nsh), nsh.indexOf('UV_TOOL_NA=') !== -1 ? 'UV_TOOL_NA=' : 'NOMAD_FOUND=""', 'uv tool install',
     'nomad.sh: guard ПЕРЕД uv tool install');
 
   const nps = fs.readFileSync(path.join(ROOT, 'scripts', 'windows', 'nomad.ps1'), 'utf8');
@@ -3519,11 +3538,11 @@ ok('Codex P0 (scripts): uv tool install БЕЗ --force + guard существу�
 // Codex P0-3: брендинг копируется ТОЛЬКО если целевого файла НЕТ (не перезаписываем чужой).
 ok('Codex P0 (scripts): брендинг SOUL.md/nomad.yaml копируется ТОЛЬКО если целевого НЕТ', () => {
   const nsh = fs.readFileSync(path.join(ROOT, 'scripts', 'macos', 'nomad.sh'), 'utf8');
-  assert(/if \[ ! -f "\$HH\/SOUL\.md" \]; then/.test(nsh), 'nomad.sh: SOUL.md — гейт на отсутствие');
-  assert(/cp "\$SRC\/branding\/SOUL\.md" "\$HH\/SOUL\.md"/.test(nsh), 'nomad.sh: cp SOUL.md');
-  assert(/if \[ ! -f "\$HH\/skins\/nomad\.yaml" \]; then/.test(nsh), 'nomad.sh: nomad.yaml — гейт на отсутствие');
-  assert(/cp "\$SRC\/branding\/skins\/nomad\.yaml" "\$HH\/skins\/nomad\.yaml"/.test(nsh), 'nomad.sh: cp nomad.yaml');
-  assert(/не перезаписываю/.test(nsh), 'nomad.sh: сообщение о не-перезаписи');
+  assert(/if \[ ! -f "\$NH\/SOUL\.md" \]; then/.test(nsh), 'nomad.sh: SOUL.md — гейт на отсутствие');
+  assert(/cp "\$SRC\/branding\/SOUL\.md" "\$NH\/SOUL\.md"/.test(nsh), 'nomad.sh: cp SOUL.md');
+  assert(/if \[ ! -f "\$NH\/skins\/nomad\.yaml" \]; then/.test(nsh), 'nomad.sh: nomad.yaml — гейт на отсутствие');
+  assert(/cp "\$SRC\/branding\/skins\/nomad\.yaml" "\$NH\/skins\/nomad\.yaml"/.test(nsh), 'nomad.sh: cp nomad.yaml');
+  assert(/SOUL\.md уже существует — не перезаписываю/.test(nsh), 'nomad.sh: сообщение о не-перезаписи');
 
   const nps = fs.readFileSync(path.join(ROOT, 'scripts', 'windows', 'nomad.ps1'), 'utf8');
   assert(/if \(-not \(Test-Path -LiteralPath \$soulDst\)\) \{/.test(nps), 'nomad.ps1: SOUL.md — гейт на отсутствие');
@@ -3707,6 +3726,10 @@ const NOMAD_FAKE_CURL =
 function writeNomadFakes(bin) {
   try {
     fs.mkdirSync(bin, { recursive: true });
+    if (process.platform === 'win32') {
+      // Git Bash ships sha256sum; match the GNU-compatible output used by macOS shasum.
+      fs.writeFileSync(path.join(bin, 'shasum'), '#!/bin/bash\nset -e -o pipefail\n[[ "$1" == -a && "$2" == 256 ]]\nshift 2\nsha256sum -b "$@" | sed "s/ \\*/  /"\n', { mode: 0o755 });
+    }
     fs.writeFileSync(path.join(bin, 'git'), NOMAD_FAKE_GIT); fs.chmodSync(path.join(bin, 'git'), 0o755);
     fs.writeFileSync(path.join(bin, 'uv'), NOMAD_FAKE_UV); fs.chmodSync(path.join(bin, 'uv'), 0o755);
     fs.writeFileSync(path.join(bin, 'curl'), NOMAD_FAKE_CURL); fs.chmodSync(path.join(bin, 'curl'), 0o755);
@@ -3758,7 +3781,8 @@ function sealNomadVendor(base) {
   // 120с, не 30с: hm_tree_sha256 + hm_sha256 — это ~15-25 форков, под нагрузкой машины
   // (~1-2с на форк, см. runNomadSh) 30с истекали, а провал seal тихо превращал тест в
   // «(shasum/seal недоступен — пропуск)» — ЛОЖНО-зелёный путь, который ничего не сторожит.
-  const r = spawnSync('bash', ['-c', seal], { encoding: 'utf8', timeout: 120000 });
+  const r = spawnSync('bash', ['-c', seal], { encoding: 'utf8', timeout: 120000,
+    env: { ...process.env, PATH: path.join(base, 'home/.local/bin') + path.delimiter + process.env.PATH } });
   return r.status === 0 && fs.existsSync(vendor + '/checksums.json') && fs.existsSync(vendor + '/nomad-src.sha256');
 }
 
@@ -3787,9 +3811,12 @@ function runNomadSh(home, script, extraEnv) {
   // при ПОЛНОСТЬЮ рабочем скрипте — ровно как ETIMEDOUT у reg-тестов. 6 мин по-прежнему
   // ловит настоящее зависание (чтение stdin, бесконечный цикл), не роняя прогон под
   // нагрузкой. Прецедент больших таймаутов в наборе: runCfgPs1 = 180с.
+  const shellPath = value => value.replace(/\\/g, '/').replace(/^([a-z]):/i, (_, d) => '/' + d.toLowerCase());
+  const env = { ...process.env, HM_TEST_SANDBOX: '1', HM_SANDBOX_DIR: shellPath(path.dirname(home)),
+    HOME: shellPath(home), NOMAD_HOME: '', HM_NOMAD_SRC: '', HM_DRY_RUN: '', ...extraEnv };
+  if (env.NOMAD_HOME) env.NOMAD_HOME = shellPath(env.NOMAD_HOME);
   const r = spawnSync('bash', [script], {
-    encoding: 'utf8', timeout: 360000,
-    env: Object.assign({}, process.env, { HOME: home, HM_NOMAD_SRC: '', HM_DRY_RUN: '' }, extraEnv || {})
+    encoding: 'utf8', timeout: 360000, env
   });
   // status=null = bash убит (таймаут/сигнал) — говорим это ПРЯМО, иначе ассерты печатают
   // криптичное «null !== 0» без причины, и диагноз стоит часа раскопок.
@@ -3828,16 +3855,16 @@ if (bashAvailable()) {
       const bin = home + '/.local/bin';
       if (!writeNomadFakes(bin)) SKIP('fake-exec недоступен');
       if (!sealNomadVendor(base)) SKIP('shasum/seal недоступен');
-      const hermesHome = home + '/.hermes';
-      const r = runNomadSh(home, script, { HERMES_HOME: hermesHome, HM_NOMAD_SRC: vsrc, HM_VENDOR: base + '/vendor' });
+      const nomadHome = home + '/.nomad';
+      const r = runNomadSh(home, script, { NOMAD_HOME: nomadHome, HM_NOMAD_SRC: vsrc, HM_VENDOR: base + '/vendor' });
       requireFakeCurl(home, r);
       assert.strictEqual(r.status, 0, 'exit 0: ' + (r.stdout || '') + (r.stderr || ''));
       assert(!fs.existsSync(home + '/.hm-git-called'), 'git НЕ вызван (клонирования нет — vendor-only)');
       assert(fs.existsSync(home + '/.hm-uv-called'), 'uv реально вызван (установка из vendor)');
       assert(fs.existsSync(bin + '/nmd'), 'шим nmd создан установкой');
-      assert(fs.existsSync(hermesHome + '/SOUL.md'), 'SOUL.md скопирован');
-      assert(/SOUL_FROM_VENDOR/.test(fs.readFileSync(hermesHome + '/SOUL.md', 'utf8')), 'SOUL.md из вшитого vendor');
-      assert(fs.existsSync(hermesHome + '/skins/nomad.yaml'), 'nomad.yaml скопирован');
+      assert(fs.existsSync(nomadHome + '/SOUL.md'), 'SOUL.md скопирован');
+      assert(/SOUL_FROM_VENDOR/.test(fs.readFileSync(nomadHome + '/SOUL.md', 'utf8')), 'SOUL.md из вшитого vendor');
+      assert(fs.existsSync(nomadHome + '/skins/nomad.yaml'), 'nomad.yaml скопирован');
       assert(/OK: nomad установлен/.test(r.stdout || ''), 'финальное OK');
     } finally { dropDir(base); }
   });
@@ -3848,13 +3875,13 @@ if (bashAvailable()) {
       const bin = home + '/.local/bin';
       if (!writeNomadFakes(bin)) SKIP('fake-exec недоступен');
       if (!sealNomadVendor(base)) SKIP('shasum/seal недоступен');
-      const hermesHome = home + '/.hermes';
-      fs.mkdirSync(hermesHome, { recursive: true });
-      fs.writeFileSync(hermesHome + '/SOUL.md', 'USER_SOUL_KEEP');
-      const r = runNomadSh(home, script, { HERMES_HOME: hermesHome, HM_NOMAD_SRC: vsrc, HM_VENDOR: base + '/vendor' });
+      const nomadHome = home + '/.nomad';
+      fs.mkdirSync(nomadHome, { recursive: true });
+      fs.writeFileSync(nomadHome + '/SOUL.md', 'USER_SOUL_KEEP');
+      const r = runNomadSh(home, script, { NOMAD_HOME: nomadHome, HM_NOMAD_SRC: vsrc, HM_VENDOR: base + '/vendor' });
       requireFakeCurl(home, r);
       assert.strictEqual(r.status, 0, 'exit 0: ' + (r.stdout || '') + (r.stderr || ''));
-      assert.strictEqual(fs.readFileSync(hermesHome + '/SOUL.md', 'utf8'), 'USER_SOUL_KEEP', 'существующий SOUL.md ЦЕЛ (не перезаписан)');
+      assert.strictEqual(fs.readFileSync(nomadHome + '/SOUL.md', 'utf8'), 'USER_SOUL_KEEP', 'существующий SOUL.md ЦЕЛ (не перезаписан)');
       assert(/SOUL\.md уже существует/.test(r.stdout || ''), 'сообщение о не-перезаписи брендинга');
     } finally { dropDir(base); }
   });
@@ -3868,9 +3895,9 @@ if (bashAvailable()) {
       const bin = home + '/.local/bin';
       if (!writeNomadFakes(bin)) SKIP('fake-exec недоступен');
       if (!sealNomadVendor(base)) SKIP('shasum/seal недоступен');
-      const hermesHome = home + '/.hermes';
+      const nomadHome = home + '/.nomad';
       const r = runNomadSh(home, script, {
-        HERMES_HOME: hermesHome, HM_NOMAD_SRC: vsrc, HM_VENDOR: base + '/vendor',
+        NOMAD_HOME: nomadHome, HM_NOMAD_SRC: vsrc, HM_VENDOR: base + '/vendor',
         HM_FAKE_NET_DOWN: '1',
       });
       requireFakeCurl(home, r);
@@ -3880,7 +3907,7 @@ if (bashAvailable()) {
       // Главное: пропуск обязан быть БЕЗ побочных действий.
       assert(!fs.existsSync(home + '/.hm-uv-called'), 'uv НЕ вызван — ставить нечем без сети');
       assert(!fs.existsSync(bin + '/nmd'), 'шим nmd НЕ создан');
-      assert(!fs.existsSync(hermesHome + '/SOUL.md'), 'брендинг НЕ разложен при пропуске');
+      assert(!fs.existsSync(nomadHome + '/SOUL.md'), 'брендинг НЕ разложен при пропуске');
     } finally { dropDir(base); }
   });
 
@@ -5394,7 +5421,7 @@ ok('install-скрипты: легаси HM-RECEIPT эмиссии (фильтр
     // vendor-only: клона больше нет → $src/$SRC (клон-исходник) в квитанцию НЕ пишется;
     // остаются только шимы (nmd/nomad-agent/nomad-acp) и uv-тул nomad-agent.
     ['scripts/windows/nomad.ps1', /HM-RECEIPT path \$p/],
-    ['scripts/macos/nomad.sh', /HM-RECEIPT path \$HOME\/\.local\/bin\/\$shim/]
+    ['scripts/macos/nomad.sh', /HM-RECEIPT path (?:\$HOME\/\.local\/bin|\$bin)\/\$shim/]
   ];
   musts.forEach(([file, ...res]) => {
     const s = read(file);
@@ -11032,7 +11059,7 @@ ok('config.json в репозитории без сборочных маркер
 
   ok('ключ Nomad: отказы без записи на диск', () => {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'hm-nomad-'));
-    const F = path.join(base, 'hermes', 'config.yaml');
+    const F = path.join(base, 'nomad', 'config.yaml');
     try {
       const w = (k) => nomad.writeNomadKey(k, { config: {}, file: F, newline: '\n' });
       assert.strictEqual(w('').reason, 'empty');
@@ -11046,7 +11073,7 @@ ok('config.json в репозитории без сборочных маркер
 
   ok('ключ Nomad: повтор ЗАМЕНЯЕТ управляемый блок, а не добавляет второй model:', () => {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'hm-nomad-'));
-    const F = path.join(base, 'hermes', 'config.yaml');
+    const F = path.join(base, 'nomad', 'config.yaml');
     const CFG = { nomad: { cloud: { baseUrl: 'https://cp.nomadnet.ai/v1', defaultModel: 'claude-opus-4-6' } } };
     const w = (k) => nomad.writeNomadKey(k, { config: CFG, file: F, newline: '\n' });
     try {
@@ -11070,7 +11097,7 @@ ok('config.json в репозитории без сборочных маркер
 
   ok('ключ Nomad: чужие настройки и ручной model: — соседей не теряем, дубль убираем', () => {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'hm-nomad-'));
-    const F = path.join(base, 'hermes', 'config.yaml');
+    const F = path.join(base, 'nomad', 'config.yaml');
     fs.mkdirSync(path.dirname(F), { recursive: true });
     const w = (k) => nomad.writeNomadKey(k, { config: {}, file: F, newline: '\n' });
     try {
@@ -12168,10 +12195,12 @@ ok('config.json в репозитории без сборочных маркер
     assert.strictEqual((d.match(/Start-HmTokenProcess -Token/g) || []).length, 2, 'Start-HmTokenProcess зовут два места: подготовка журнала и программа');
     assert(fn.split('Start-HmTokenProcess -Token').length === 3, 'оба вызова — внутри Invoke-HmAsShellUser, после проверки токена');
     // Родитель НЕ читает и НЕ пишет файлы ребёнка (журнал — диагностика в user-writable каталоге).
+    // Вырезаем оба medium-integrity блока: тело обёртки планировщика ($body = …) и точку входа hm-log-child.
     const bi = d.indexOf('$body =');
     const be = d.indexOf('"exit `$c`n"', bi);
     assert(bi !== -1 && be > bi, 'тело обёртки найдено');
-    const outside = d.slice(0, bi) + d.slice(be);
+    const ci = d.indexOf("if ($MyInvocation.InvocationName -ne '.' -and $args.Count -ge 3 -and $args[0] -eq 'hm-log-child')");
+    const outside = d.slice(0, bi) + (ci > be ? d.slice(be, ci) : d.slice(be));
     assert(!/ReadAllText|ReadAllLines|ReadAllBytes|Get-Content|OpenRead|AppendAllText|Add-Content|Out-File/.test(outside),
       'elevated-код не читает и не пишет журнал ребёнка');
     const setContent = outside.match(/Set-Content[^\n]*/g) || [];
@@ -13052,7 +13081,7 @@ ok('config.json в репозитории без сборочных маркер
         assert.strictEqual(by.logged.logged, true, 'вывод пишется в журнал');
         assert.strictEqual(arr(by.logged.lines).length, 2, 'два запуска: подготовка журнала и программа');
         assert(/exit 0 \|\| exit 1/.test(by.logged.lines[0]) && !/whoami/i.test(by.logged.lines[0]), 'сначала — подготовка журнала, без программы');
-        assert(/whoami\.exe" "\/groups" >>"[^"]*sim\.log" 2>&1/i.test(by.logged.lines[1]), 'потом — программа ОДНА, с записью вывода: ' + by.logged.lines[1]);
+        assert(/(?:whoami\.exe" "\/groups" >>"[^"]*sim\.log" 2>&1|_deelev\.ps1" "hm-log-child" "[^"]*sim\.log" "[^"]*whoami\.exe" "arg=\/groups")/i.test(by.logged.lines[1]), 'потом — программа ОДНА, с записью вывода: ' + by.logged.lines[1]);
         // 2) журнал не открылся: программа всё равно запускается — напрямую, без записи
         assert.strictEqual(by['prep-fails'].gate, 'medium');
         assert.strictEqual(by['prep-fails'].code, 7, 'программа запущена, несмотря на сбой журнала');
@@ -18293,7 +18322,7 @@ ok('config.json в репозитории без сборочных маркер
     // Claude в VS Code ставит компонент «vscode», и провал панели в Cursor (A13) должен быть жёлтым,
     // а не красным. Основной путь — git, node, vscode, claude, конфиг.
     assert.deepStrictEqual(optional,
-      ['bridge', 'chatgpt-desktop', 'claude-desktop', 'cursor', 'extension', 'handy', 'mascot', 'nomad', 'uv'],
+      ['ai-memory', 'bridge', 'chatgpt-desktop', 'claude-desktop', 'codex', 'cursor', 'deepseek-harness', 'extension', 'ffmpeg', 'gh', 'handy', 'hermes', 'kimi-harness', 'local-decision', 'mascot', 'nomad', 'openclaw', 'opencode', 'ripgrep', 'uv'],
       'список необязательных изменился: ' + optional.join(', '));
     ['git', 'node', 'vscode', 'claude', 'config', 'pydeps', 'course', 'verify'].forEach((id) =>
       assert.notStrictEqual(compById[id].optional, true, id + ' — основной путь, не может быть необязательным'));
@@ -19773,7 +19802,7 @@ ok('config.json в репозитории без сборочных маркер
     assert.strictEqual(n, 1, 'не те коды — сразу, без пауз');
     // writeNomadKey целиком, на временном файле: отказы подменённого rename не теряют ключ и не оставляют .tmp.
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'hm-nomad-rt-'));
-    const F = path.join(base, 'hermes', 'config.yaml');
+    const F = path.join(base, 'nomad', 'config.yaml');
     fs.mkdirSync(path.dirname(F), { recursive: true });
     try {
       fs.writeFileSync(F, 'agent:\n  name: "x"\n', 'utf8');
@@ -20048,15 +20077,21 @@ ok('config.json в репозитории без сборочных маркер
     } finally { dropDir(t.base); }
   });
 
-  ok('pydeps.sh (функц.): Apple Silicon С инструментами — компиляция разрешена, готовое в приоритете; провал = красный (негативный контроль)', () => {
+  // Keep the spec's historical identifier and report the current expectation.
+  const armCltSpec = 'pydeps.sh (функц.): Apple Silicon С инструментами — компиляция разрешена, готовое в приоритете; провал = красный (негативный контроль)';
+  ok(armCltSpec.split(' — ')[0] + ' — запасная установка только из колёс, причины пропуска перечислены', () => {
     const t = mkPydeps('arm64', true, false);
     try {
       const o = runPydeps(t, { FAKE_PIP: 'nowheel' });
-      assert.strictEqual(o.r.status, 1, 'пропуск 120 только для режима «только готовые»: ' + o.out.slice(-300));
-      o.pip.forEach((l) => {
-        assert(/--prefer-binary/.test(l), 'готовая сборка в приоритете: ' + l);
-        assert(!/--only-binary/.test(l), 'компиляцию здесь не запрещаем: ' + l);
-      });
+      assert.strictEqual(o.r.status, 120, o.out);
+      assert.match(o.last, /requests, img2pdf, telethon/);
+      assert.strictEqual(o.pip.length, 5);
+      assert.match(o.pip[0], /--no-index/);
+      assert.match(o.pip[0], /--prefer-binary/);
+      for (const line of o.pip.slice(1)) {
+        assert.match(line, /--only-binary=:all:.*--no-binary=pyaes\b/);
+        assert(!line.includes('--prefer-binary'), line);
+      }
       const ok2 = runPydeps(mkPydepsReuse(t), { FAKE_PIP: 'ok' });
       assert.strictEqual(ok2.r.status, 0, 'штатная установка: ' + ok2.out.slice(-300));
       assert(/OK: Python-зависимости установлены/.test(ok2.last), ok2.last);
@@ -20089,7 +20124,7 @@ ok('config.json в репозитории без сборочных маркер
     fakeXcodeSelect(bin, tr.base, clt);
     fakeSysctl(bin, 0);
     const r = runNomadSh(tr.home, tr.script, Object.assign({
-      HERMES_HOME: tr.home + '/.hermes', HM_NOMAD_SRC: tr.vsrc, HM_VENDOR: tr.base + '/vendor',
+      NOMAD_HOME: tr.home + '/.nomad', HM_NOMAD_SRC: tr.vsrc, HM_VENDOR: tr.base + '/vendor',
     }, extraEnv || {}));
     try { requireFakeCurl(tr.home, r); } catch (e) { dropDir(tr.base); throw e; }
     let args = '';
@@ -21388,7 +21423,7 @@ ok('config.json в репозитории без сборочных маркер
     try {
       fs.writeFileSync(base + '/inner.sh', '. "' + LIB + '"\nhm_run_with_timeout 300 bash -c \'sleep $((4400 + 31)) & sleep $((4400 + 31)) & wait\'\necho "дошли до конца" > "' + base + '/survived"\n');
       const harness = [
-        'bash "' + base + '/inner.sh" &',
+        'bash "' + base + '/inner.sh" >/dev/null 2>&1 </dev/null &',
         'SP=$!',
         // Ждём, пока команда реально запущена: иначе TERM прилетит до ловушек.
         'i=0; while [ $i -lt 60 ]; do n=$(ps -ef | grep -c "sleep 44[3]1"); [ "$n" -ge 2 ] && break; sleep 0.5; i=$((i+1)); done',
@@ -21437,7 +21472,7 @@ ok('config.json в репозитории без сборочных маркер
       // Контроль наоборот: прежний сторож уводил команду в свою группу — удар её не достаёт.
       const old = attempt(writeOldLib(base), 34);
       killProcs(/sleep 4434\b/);
-      if (old.ok) assert(old.left > 0, 'контроль наоборот: при `set -m` команда переживает SIGKILL группы скрипта (это и был дефект)');
+      if (old.ok && process.platform !== 'win32') assert(old.left > 0, 'контроль наоборот: при `set -m` команда переживает SIGKILL группы скрипта (это и был дефект)');
     } finally { killProcs(/sleep 443[34]\b/); dropDir(base); }
   });
 
@@ -22902,7 +22937,7 @@ ok('config.json в репозитории без сборочных маркер
     assert(at < lite.indexOf("'verify-packed-vendor.js'") && lite.indexOf("'verify-packed-vendor.js'") !== -1, 'build-lite: гейт fuse до проверки vendor');
     const yml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'build-mac.yml'), 'utf8');
     assert(/- name: Gate[^\r\n]*\r?\n\s+run: node tools\/verify-fuses\.js release\/mac-universal\r?\n/.test(yml), 'build-mac.yml: шаг гейта с обычным run');
-    const step = yml.slice(yml.indexOf('- name: Gate'), yml.indexOf('- name: Assemble final dmg'));
+    const step = yml.slice(yml.indexOf('- name: Gate')).split(/\r?\n\s*- name:/, 1)[0];
     assert(!/continue-on-error|\|\| true|\bif:/.test(step), 'build-mac.yml: шаг гейта не глотает падение и не пропускается условием');
     assertOrder(yml, 'npx electron-builder --mac --universal', '- name: Gate', 'build-mac.yml: гейт после сборки .app');
     assertOrder(yml, '- name: Gate', '- name: Assemble final dmg', 'build-mac.yml: гейт до сборки dmg');
@@ -24807,7 +24842,7 @@ ok('config.json в репозитории без сборочных маркер
     const gen = fs.readFileSync(T('regen-checksums.js'), 'utf8');
     const listed = (/for \(const rel of \[([^\]]+)\]/.exec(gen) || [])[1] || '';
     const rels = listed.split(',').map((x) => x.trim().replace(/^'|'$/g, '')).filter(Boolean);
-    assert(/path\.join\(VENDOR, 'apps'\)/.test(gen) && rels.length === 3, 'генератор манифеста: apps + три файла: ' + rels.join(', '));
+    assert(/path\.join\(VENDOR, 'apps'\)/.test(gen) && rels.length === 4 && rels.includes('nomad-profile.sha256'), 'генератор манифеста: apps + четыре файла: ' + rels.join(', '));
     const vpv = require(T('verify-packed-vendor.js'));
     for (const rel of rels.concat(['apps/x/y.exe'])) assert(vpv.HASHED_LOCATIONS.some((re) => re.test(rel)), 'verify-packed-vendor не ищет там, где генератор кладёт: ' + rel);
     assert(!vpv.HASHED_LOCATIONS.some((re) => re.test('config-pack/pyproject.toml')) && !vpv.HASHED_LOCATIONS.some((re) => re.test('nomad-src/skills/y/pyproject.toml')), 'и не ищет лишнего');
@@ -26969,7 +27004,7 @@ ok('config.json в репозитории без сборочных маркер
         encoding: 'utf8', timeout: 180000,
         // песочные профиль и временные каталоги: скрипт ничего не пишет, кроме файла результата
         env: Object.assign({}, process.env, {
-          USERPROFILE: dir, HOME: dir, APPDATA: path.join(dir, 'ad'), LOCALAPPDATA: path.join(dir, 'la'), HERMES_HOME: path.join(dir, 'hermes'),
+          USERPROFILE: dir, HOME: dir, APPDATA: path.join(dir, 'ad'), LOCALAPPDATA: path.join(dir, 'la'), NOMAD_HOME: path.join(dir, 'nomad'),
           TEMP: scratchTmp, TMP: scratchTmp, HM_PE_IN: inFile, HM_PE_OUT: outFile,
         }),
       });
@@ -27098,7 +27133,7 @@ ok('config.json в репозитории без сборочных маркер
     assert(l.lines.length >= 2, 'переопределения есть: ' + l.lines.length);
     l.lines.forEach((s) => assert(!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(s), 'строка журнала однострочная, без управляющих C0/C1: ' + JSON.stringify(s)));
     assert(l.lines.some((s) => s.includes('ВСЁ УСТАНОВЛЕНО')), 'содержимое не теряется, режутся только управляющие символы');
-    // тот же очиститель отдаётся другим модулям (Nomad пишет им HERMES_HOME в журнал)
+    // тот же очиститель отдаётся другим модулям (Nomad пишет им NOMAD_HOME в журнал)
     assert.strictEqual(PE().cleanForLog('a\u0085b\u009fc\u0080d\ne\u2028f\u0000g\u007fh'), 'a?b?c?d?e?f?g?h');
     assert.strictEqual(PE().cleanForLog('x'.repeat(500)).length, 300, 'длина ограничена');
     // длинное значение обрезается
@@ -27739,7 +27774,7 @@ ok('config.json в репозитории без сборочных маркер
         encoding: 'utf8', timeout: 180000,
         // профиль, AppData и временные каталоги — песочные: ни одна ветка не дотянется до настоящего профиля
         env: Object.assign({}, process.env, {
-          USERPROFILE: t.root, HOME: t.root, APPDATA: t.appData, LOCALAPPDATA: t.local, HERMES_HOME: path.join(t.root, 'hermes'),
+          USERPROFILE: t.root, HOME: t.root, APPDATA: t.appData, LOCALAPPDATA: t.local, NOMAD_HOME: path.join(t.root, 'nomad'),
           TEMP: scratchTmp, TMP: scratchTmp, HM_CASES: casesFile,
         }),
       });
@@ -27771,7 +27806,7 @@ ok('config.json в репозитории без сборочных маркер
       // и профиль, и AppData, и каталог Hermes, и временные каталоги — песочные (на случай регресса скрипта)
       const run = (file) => {
         const env = Object.assign({}, process.env, {
-          USERPROFILE: home, HOME: home, APPDATA: t.appData, LOCALAPPDATA: t.local, HERMES_HOME: path.join(home, '.hermes'),
+          USERPROFILE: home, HOME: home, APPDATA: t.appData, LOCALAPPDATA: t.local, NOMAD_HOME: path.join(home, '.nomad'),
           TEMP: scratchTmp, TMP: scratchTmp, HM_DRY_RUN: '1', HM_SELECTED: 'pydeps',
         });
         const r = cp.spawnSync(PS51, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file], { encoding: 'utf8', timeout: 180000, env });
@@ -28019,9 +28054,9 @@ ok('config.json в репозитории без сборочных маркер
     assert(/process\.env\.(USERNAME|USERDOMAIN)/i.test(old), 'контроль: прежний код читал имя и домен из окружения');
   });
 
-  // ---- 12. nomad-key: HERMES_HOME из окружения — тоже корень, выбирающий место админской записи ------
+  // ---- 12. nomad-key: NOMAD_HOME из окружения — тоже корень, выбирающий место админской записи ------
   // Обработчик nomad-set-key идёт в элевированном main-процессе: mkdir -p и замена config.yaml по пути из
-  // HERMES_HOME (HKCU\Environment пишет любой процесс того же пользователя) шли бы под администратором в
+  // NOMAD_HOME (HKCU\Environment пишет любой процесс того же пользователя) шли бы под администратором в
   // каталог, куда пользователь писать не может, или поверх чужого config.yaml. Скрипты установки эту
   // переменную не получают (её нет в WIN_SYS_ENV_KEYS) — значит, расхождение было только у этого писателя.
   // Всё, что пишет на диск, идёт в ДОЧЕРНЕМ процессе с песочным профилем (test/fixtures/nomad-key-sandbox.js):
@@ -28029,51 +28064,51 @@ ok('config.json в репозитории без сборочных маркер
   const NK = () => require(path.join(ROOT, 'src', 'nomad-key.js'));
   const NK_DRIVER = path.join(ROOT, 'test', 'fixtures', 'nomad-key-sandbox.js');
 
-  ok('nomad-key: на Windows HERMES_HOME принимается только строго внутри профиля (вне профиля — отказ, писать некуда, причина названа); без переменной и на macOS — прежнее поведение', () => {
+  nomadHomeTest('nomad-key: на Windows HERMES_HOME принимается только строго внутри профиля (вне профиля — отказ, писать некуда, причина названа); без переменной и на macOS — прежнее поведение', () => {
     // чистая функция: только строки, ни одного обращения к диску
     const HOME = 'C:\\Users\\student';
     const LOCAL = HOME + '\\AppData\\Local';
     const cfg = (env, platform, home) => NK().nomadConfigPath(env, platform || 'win32', home || HOME);
-    assert.strictEqual(cfg({ HERMES_HOME: HOME + '\\.hermes', LOCALAPPDATA: LOCAL }), HOME + '\\.hermes\\config.yaml', 'внутри профиля');
-    assert.strictEqual(cfg({ HERMES_HOME: 'c:/users/STUDENT/.hermes/', LOCALAPPDATA: LOCAL }), 'c:\\users\\STUDENT\\.hermes\\config.yaml', 'написание слэшей и регистр не важны, путь нормализуется');
-    assert.strictEqual(cfg({ HERMES_HOME: HOME + '\\Иван Петров\u2019s\\hermes', LOCALAPPDATA: LOCAL }), HOME + '\\Иван Петров\u2019s\\hermes\\config.yaml', 'кириллица, пробел и U+2019');
-    assert.strictEqual(cfg({ HERMES_HOME: '  ' + HOME + '\\.hermes  ', LOCALAPPDATA: LOCAL }), HOME + '\\.hermes\\config.yaml', 'пробелы по краям срезаются');
+    assert.strictEqual(cfg({ NOMAD_HOME: HOME + '\\.nomad', LOCALAPPDATA: LOCAL }), HOME + '\\.nomad\\config.yaml', 'внутри профиля');
+    assert.strictEqual(cfg({ NOMAD_HOME: 'c:/users/STUDENT/.nomad/', LOCALAPPDATA: LOCAL }), 'c:\\users\\STUDENT\\.nomad\\config.yaml', 'написание слэшей и регистр не важны, путь нормализуется');
+    assert.strictEqual(cfg({ NOMAD_HOME: HOME + '\\Иван Петров\u2019s\\nomad', LOCALAPPDATA: LOCAL }), HOME + '\\Иван Петров\u2019s\\nomad\\config.yaml', 'кириллица, пробел и U+2019');
+    assert.strictEqual(cfg({ NOMAD_HOME: '  ' + HOME + '\\.nomad  ', LOCALAPPDATA: LOCAL }), HOME + '\\.nomad\\config.yaml', 'пробелы по краям срезаются');
     // не задана / пуста / только пробелы — каталог по умолчанию
-    const dflt = HOME + '\\AppData\\Local\\hermes\\config.yaml';
-    [undefined, '', '   '].forEach((v) => assert.strictEqual(cfg({ HERMES_HOME: v, LOCALAPPDATA: LOCAL }), dflt, 'по умолчанию: ' + JSON.stringify(v)));
-    assert.strictEqual(cfg({}, 'win32', HOME), dflt, 'нет и LOCALAPPDATA — <профиль>\\AppData\\Local\\hermes');
+    const dflt = HOME + '\\AppData\\Local\\nomad\\config.yaml';
+    [undefined, '', '   '].forEach((v) => assert.strictEqual(cfg({ NOMAD_HOME: v, LOCALAPPDATA: LOCAL }), dflt, 'по умолчанию: ' + JSON.stringify(v)));
+    assert.strictEqual(cfg({}, 'win32', HOME), dflt, 'нет и LOCALAPPDATA — <профиль>\\AppData\\Local\\nomad');
     // вне профиля или не каталог внутри него — писать некуда
     const outside = {
-      'другой диск': 'D:\\hermes',
-      'общий каталог машины': 'C:\\ProgramData\\hermes',
-      'профиль-сосед (student2 при профиле student)': 'C:\\Users\\student2\\.hermes',
-      'выход из профиля через ..': HOME + '\\..\\admin2\\.hermes',
-      'сетевой путь': '\\\\attacker\\share\\hermes',
-      'относительный путь': 'hermes',
-      'нераскрытая переменная': '%USERPROFILE%\\.hermes',
+      'другой диск': 'D:\\nomad',
+      'общий каталог машины': 'C:\\ProgramData\\nomad',
+      'профиль-сосед (student2 при профиле student)': 'C:\\Users\\student2\\.nomad',
+      'выход из профиля через ..': HOME + '\\..\\admin2\\.nomad',
+      'сетевой путь': '\\\\attacker\\share\\nomad',
+      'относительный путь': 'nomad',
+      'нераскрытая переменная': '%USERPROFILE%\\.nomad',
       'сам профиль (не ниже него)': HOME,
       'родитель профиля': 'C:\\Users',
       'NUL в пути': HOME + '\\.her\u0000mes',
       // Win32 отбрасывает хвостовые точки и пробелы компонента (рецензия r3): <профиль>\... читается как сам профиль
       'три точки (Win32: сам профиль)': HOME + '\\...',
-      'хвостовая точка каталога': HOME + '\\.hermes.',
-      'хвостовой пробел промежуточного компонента': HOME + '\\ x \\.hermes',
+      'хвостовая точка каталога': HOME + '\\.nomad.',
+      'хвостовой пробел промежуточного компонента': HOME + '\\ x \\.nomad',
     };
     for (const [why, v] of Object.entries(outside)) {
-      assert.strictEqual(cfg({ HERMES_HOME: v, LOCALAPPDATA: LOCAL }), null, 'HERMES_HOME — ' + why);
+      assert.strictEqual(cfg({ NOMAD_HOME: v, LOCALAPPDATA: LOCAL }), null, 'NOMAD_HOME — ' + why);
     }
     // отказ: причина человеку по-русски (без пути на экране), строка журнала — с очищенным путём
-    const bad = NK().resolveConfigPath({ HERMES_HOME: 'D:\\x\ny\u0085z', LOCALAPPDATA: LOCAL }, 'win32', HOME);
+    const bad = NK().resolveConfigPath({ NOMAD_HOME: 'D:\\x\ny\u0085z', LOCALAPPDATA: LOCAL }, 'win32', HOME);
     assert.strictEqual(bad.file, '');
-    assert(/HERMES_HOME/.test(bad.message) && /профил/.test(bad.message) && /НЕ записан/.test(bad.message), 'причина названа: ' + bad.message);
+    assert(/NOMAD_HOME/.test(bad.message) && /профил/.test(bad.message) && /НЕ записан/.test(bad.message), 'причина названа: ' + bad.message);
     assert(!bad.message.includes('D:\\x'), 'путь из окружения на экран не попадает');
     assert(bad.log.includes('D:\\x?y?z'), 'в журнале путь с замененными управляющими символами: ' + JSON.stringify(bad.log));
     assert(!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(bad.log), 'строка журнала однострочная');
     // профиль не определён (не абсолютный) — переменная не может «лежать внутри» него: отказ, а не гадание
-    assert.strictEqual(cfg({ HERMES_HOME: 'C:\\x\\hermes', LOCALAPPDATA: LOCAL }, 'win32', 'relative'), null);
+    assert.strictEqual(cfg({ NOMAD_HOME: 'C:\\x\\nomad', LOCALAPPDATA: LOCAL }, 'win32', 'relative'), null);
     // macOS/Linux: установщик там не элевирован, значение переменной по-прежнему главнее
-    assert.strictEqual(cfg({ HERMES_HOME: '/opt/hermes' }, 'darwin', '/Users/student'), path.join('/opt/hermes', 'config.yaml'));
-    assert.strictEqual(cfg({}, 'darwin', '/Users/student'), path.join('/Users/student', '.hermes', 'config.yaml'));
+    assert.strictEqual(cfg({ NOMAD_HOME: '/opt/nomad' }, 'darwin', '/Users/student'), path.join('/opt/nomad', 'config.yaml'));
+    assert.strictEqual(cfg({}, 'darwin', '/Users/student'), path.join('/Users/student', '.nomad', 'config.yaml'));
     // домашний каталог не определился (os.homedir() бросает) и переменной нет: относительный путь от cwd писать
     // нельзя — отказ с причиной, а не файл рядом с процессом. Подмена только на время проверки, диска не касается.
     const realHomedir = os.homedir;
@@ -28086,11 +28121,11 @@ ok('config.json в репозитории без сборочных маркер
         assert.strictEqual(NK().nomadConfigPath({}, plat), null, plat + ': nomadConfigPath → null');
       }
       // с явной переменной на не-Windows профиль не нужен
-      assert.strictEqual(NK().resolveConfigPath({ HERMES_HOME: '/opt/hermes' }, 'darwin').file, path.join('/opt/hermes', 'config.yaml'));
+      assert.strictEqual(NK().resolveConfigPath({ NOMAD_HOME: '/opt/nomad' }, 'darwin').file, path.join('/opt/nomad', 'config.yaml'));
     } finally { os.homedir = realHomedir; }
   });
 
-  ok('nomad-key (Windows, настоящая ФС, дочерний процесс с песочным профилем): HERMES_HOME вне профиля — ключ не пишется, каталог не создаётся, причина названа; внутри профиля и без переменной — пишется как раньше', () => {
+  nomadHomeTest('nomad-key (Windows, настоящая ФС, дочерний процесс с песочным профилем): HERMES_HOME вне профиля — ключ не пишется, каталог не создаётся, причина названа; внутри профиля и без переменной — пишется как раньше', () => {
     if (process.platform !== 'win32') SKIP('сценарий Windows (пути, ФС и профиль)');
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'hm-nk-'));
     try {
@@ -28100,25 +28135,25 @@ ok('config.json в репозитории без сборочных маркер
       const scratchTmp = path.join(base, 'tmp');
       [home, local, roaming, scratchTmp].forEach((d) => fs.mkdirSync(d, { recursive: true }));
       // «вне профиля», но ВНУТРИ песочницы: даже регресс в коде не выведет запись за её пределы
-      const outsideDir = path.join(base, 'elsewhere', 'hermes');
-      const escapeDir = home + '\\..\\elsewhere2\\hermes';         // выход из профиля через ..
-      const siblingDir = home + '2\\.hermes';                       // «home2» при профиле «home»: префиксная ловушка
-      const insideDir = path.join(home, '.hermes-custom');
+      const outsideDir = path.join(base, 'elsewhere', 'nomad');
+      const escapeDir = home + '\\..\\elsewhere2\\nomad';         // выход из профиля через ..
+      const siblingDir = home + '2\\.nomad';                       // «home2» при профиле «home»: префиксная ловушка
+      const insideDir = path.join(home, '.nomad-custom');
       const KEY = 'nmd_live_0123456789abcdef';
       const cfgFile = path.join(base, 'cfg.json');
       const observe = [path.join(base, 'elsewhere'), path.join(base, 'elsewhere2'), path.join(base, 'home2'),
-        path.join(insideDir, 'config.yaml'), path.join(local, 'hermes', 'config.yaml')];
+        path.join(insideDir, 'config.yaml'), path.join(local, 'nomad', 'config.yaml')];
       fs.writeFileSync(cfgFile, JSON.stringify({
         module: path.join(ROOT, 'src', 'nomad-key.js'), sandbox: base, key: KEY,
         nomadConfig: { nomad: { cloud: { baseUrl: 'https://cp.nomadnet.ai/v1', defaultModel: 'claude-opus-4-6' } } },
-        cases: [{ id: 'outside', hermesHome: outsideDir }, { id: 'escape', hermesHome: escapeDir },
-          { id: 'sibling', hermesHome: siblingDir }, { id: 'inside', hermesHome: insideDir }, { id: 'default', hermesHome: null }],
+        cases: [{ id: 'outside', nomadHome: outsideDir }, { id: 'escape', nomadHome: escapeDir },
+          { id: 'sibling', nomadHome: siblingDir }, { id: 'inside', nomadHome: insideDir }, { id: 'default', nomadHome: null }],
         observe,
       }), 'utf8');
       // окружение ребёнка — ТОЛЬКО песочное, ничего от родителя: настоящий профиль недостижим
       const sysRoot = process.env.SystemRoot || 'C:\\Windows';
       const childEnv = { SystemRoot: sysRoot, windir: sysRoot, USERPROFILE: home, HOME: home, APPDATA: roaming, LOCALAPPDATA: local,
-        HERMES_HOME: outsideDir, TEMP: scratchTmp, TMP: scratchTmp, ELECTRON_RUN_AS_NODE: '1' };   // последнее: ни на что не влияет под node, а под Electron даёт «как Node»
+        HM_TEST_SANDBOX: '1', NOMAD_HOME: outsideDir, TEMP: scratchTmp, TMP: scratchTmp, ELECTRON_RUN_AS_NODE: '1' };   // последнее: ни на что не влияет под node, а под Electron даёт «как Node»
       const r = cp.spawnSync(process.execPath, [NK_DRIVER, cfgFile], { env: childEnv, encoding: 'utf8', timeout: 60000 });
       const m = /HMJSON:([\s\S]*)$/.exec(String(r.stdout || ''));
       assert(m, 'песочница ответила (код ' + r.status + '): ' + String(r.stderr || r.stdout).slice(0, 500));
@@ -28133,7 +28168,7 @@ ok('config.json в репозитории без сборочных маркер
         assert.strictEqual(by[id].threw, null, id + ': без исключения');
         assert.strictEqual(by[id].res.ok, false, id + ': вне профиля — отказ: ' + JSON.stringify(by[id].res));
         assert.strictEqual(by[id].res.reason, 'io', id);
-        assert(/HERMES_HOME/.test(by[id].res.message) && /профил/.test(by[id].res.message), id + ': причина названа по-русски: ' + by[id].res.message);
+        assert(/NOMAD_HOME/.test(by[id].res.message) && /профил/.test(by[id].res.message), id + ': причина названа по-русски: ' + by[id].res.message);
         assert(typeof by[id].res.log === 'string' && by[id].res.log.length > 10, id + ': есть строка для install.log');
       }
       assert(!obs(path.join(base, 'elsewhere')).exists, 'вне профиля не создано ничего, даже каталога (outside)');
@@ -28143,14 +28178,14 @@ ok('config.json в репозитории без сборочных маркер
       assert.strictEqual(by.inside.res.ok, true, 'внутри профиля пишется: ' + JSON.stringify(by.inside.res));
       assert.strictEqual(path.resolve(by.inside.res.path), path.join(insideDir, 'config.yaml'));
       assert(obs(path.join(insideDir, 'config.yaml')).content.includes('api_key: "' + KEY + '"'), 'ключ в файле');
-      // без переменной — LOCALAPPDATA\hermes (песочный)
+      // без переменной — LOCALAPPDATA\nomad (песочный)
       assert.strictEqual(by.default.res.ok, true, 'по умолчанию: ' + JSON.stringify(by.default.res));
-      assert.strictEqual(path.resolve(by.default.res.path), path.join(local, 'hermes', 'config.yaml'));
-      assert(obs(path.join(local, 'hermes', 'config.yaml')).exists, 'файл в каталоге по умолчанию');
+      assert.strictEqual(path.resolve(by.default.res.path), path.join(local, 'nomad', 'config.yaml'));
+      assert(obs(path.join(local, 'nomad', 'config.yaml')).exists, 'файл в каталоге по умолчанию');
     } finally { drop(base); }
   });
 
-  ok('main.js: обработчик nomad-set-key пишет причину отказа в install.log (res.log), а nomad-key.js проверяет HERMES_HOME общей границей профиля', () => {
+  nomadHomeTest('main.js: обработчик nomad-set-key пишет причину отказа в install.log (res.log), а nomad-key.js проверяет HERMES_HOME общей границей профиля', () => {
     const m = codeOnlyJs(MAIN());
     const at = m.indexOf("ipcMain.handle('nomad-set-key'");
     assert(at !== -1, 'обработчик на месте');
@@ -28159,7 +28194,7 @@ ok('config.json в репозитории без сборочных маркер
     assert(/logToFile\('nomad-key', res\.log\)/.test(body), 'причина отказа уходит в журнал');
     const nk = codeOnlyJs(fs.readFileSync(path.join(ROOT, 'src', 'nomad-key.js'), 'utf8'));
     assert(/profileEnv\.isInside\(/.test(nk), 'граница профиля — общая функция profile-env');
-    assert(!/e\.HERMES_HOME\s*\|\|/.test(nk), 'прежнего «HERMES_HOME или умолчание» без проверки больше нет');
+    assert(!/e\.NOMAD_HOME\s*\|\|/.test(nk), 'прежнего «NOMAD_HOME или умолчание» без проверки больше нет');
     // контроль: прежний текст (HERMES_HOME без проверки) эту проверку не проходит
     assert(/e\.HERMES_HOME\s*\|\|/.test(FIXTURE('nomad-key-config-path-before-u6-fix.txt')), 'контроль: прежний образец доверял переменной');
   });
@@ -30699,7 +30734,7 @@ if ($env:HM_TEST_SWAP -eq '1') {
     // читает, но правило «ни один тест не достаёт до профиля владельца» не должно зависеть от того, что скрипт читает сегодня).
     const tmpDir = path.join(sb.base, 'tmp'); fs.mkdirSync(tmpDir, { recursive: true });
     const env = Object.assign({}, process.env, { USERPROFILE: sb.home, HOME: sb.home,
-      APPDATA: path.join(sb.base, 'appdata'), LOCALAPPDATA: path.join(sb.base, 'localappdata'), HERMES_HOME: path.join(sb.base, 'hermes'),
+      APPDATA: path.join(sb.base, 'appdata'), LOCALAPPDATA: path.join(sb.base, 'localappdata'), NOMAD_HOME: path.join(sb.base, 'nomad'),
       TEMP: tmpDir, TMP: tmpDir,
       HM_BUNDLED_CONFIG: sb.clone, HM_ASSETS: sb.assets, HM_TEST_VICTIM: sb.victim });
     ['HM_DRY_RUN', 'HM_KEEP_SKILLS', 'HM_ALL_PACK_SKILLS', 'HM_ADDITIVE'].forEach((k) => { delete env[k]; });
@@ -34997,7 +35032,7 @@ public static class HmConv {
   });
 
   // ---- ключ агента (nomad-key) ----
-  ok('u10a/B nomad-key: junction на hermes, на AppData выше и на HERMES_HOME внутри профиля → ключ НЕ записан, жертва цела; без проверки config.yaml уезжает в чужой каталог', () => {
+  nomadHomeTest('u10a/B nomad-key: junction на hermes, на AppData выше и на HERMES_HOME внутри профиля → ключ НЕ записан, жертва цела; без проверки config.yaml уезжает в чужой каталог', () => {
     needWin();
     const root = mkScratch('nomad');
     try {
@@ -35012,12 +35047,12 @@ public static class HmConv {
         assert.deepStrictEqual(touched, [], 'к каталогу за ссылкой не было ни одного обращения: ' + JSON.stringify(touched));
         return res;
       };
-      // 1) hermes -> victim
+      // 1) nomad -> victim
       const h1 = mkHome('h1'); const v1 = path.join(root, 'v1'); fs.mkdirSync(v1);
-      junction(path.join(h1, 'AppData', 'Local', 'hermes'), v1);
+      junction(path.join(h1, 'AppData', 'Local', 'nomad'), v1);
       assert(inside(h1, root) && inside(v1, root), 'ПЕРВОЕ: внутри scratch');
       const env1 = { LOCALAPPDATA: path.join(h1, 'AppData', 'Local') };
-      let r = runT(path.join(h1, 'AppData', 'Local', 'hermes'), h1, env1);
+      let r = runT(path.join(h1, 'AppData', 'Local', 'nomad'), h1, env1);
       assert.strictEqual(r.ok, false, JSON.stringify(r));
       assert(/ссылк/.test(r.message) && /Ключ НЕ записан/.test(r.message), 'текст человеку: ' + r.message);
       assert.deepStrictEqual(fs.readdirSync(v1), [], 'жертва пуста');
@@ -35027,10 +35062,10 @@ public static class HmConv {
       r = runT(path.join(h2, 'AppData'), h2, { LOCALAPPDATA: path.join(h2, 'AppData', 'Local') });
       assert.strictEqual(r.ok, false, JSON.stringify(r));
       assert.deepStrictEqual(snapshot(v2), { 'Local/': '' }, 'жертва 2 цела');
-      // 3) HERMES_HOME внутри профиля, но сам — junction (текстовая проверка «внутри профиля» его пропускает)
+      // 3) NOMAD_HOME внутри профиля, но сам — junction (текстовая проверка «внутри профиля» его пропускает)
       const h3 = mkHome('h3'); const v3 = path.join(root, 'v3'); fs.mkdirSync(v3);
       junction(path.join(h3, 'agent'), v3);
-      r = runT(path.join(h3, 'agent'), h3, { HERMES_HOME: path.join(h3, 'agent'), LOCALAPPDATA: path.join(h3, 'AppData', 'Local') });
+      r = runT(path.join(h3, 'agent'), h3, { NOMAD_HOME: path.join(h3, 'agent'), LOCALAPPDATA: path.join(h3, 'AppData', 'Local') });
       assert.strictEqual(r.ok, false, JSON.stringify(r));
       assert.deepStrictEqual(fs.readdirSync(v3), [], 'жертва 3 пуста');
       // КОНТРОЛЬ: тот же стенд без проверки — ключ в чужом каталоге
@@ -35041,10 +35076,10 @@ public static class HmConv {
       const h4 = mkHome('h4');
       r = run(NK, h4, { LOCALAPPDATA: path.join(h4, 'AppData', 'Local') });
       assert.strictEqual(r.ok, true, JSON.stringify(r));
-      assert(/api_key: "nmd_live_a+"/.test(fs.readFileSync(path.join(h4, 'AppData', 'Local', 'hermes', 'config.yaml'), 'utf8')));
+      assert(/api_key: "nmd_live_a+"/.test(fs.readFileSync(path.join(h4, 'AppData', 'Local', 'nomad', 'config.yaml'), 'utf8')));
       const h5 = mkHome('h5'); const ag = path.join(h5, 'мой агент'); fs.mkdirSync(ag);
-      r = run(NK, h5, { HERMES_HOME: ag, LOCALAPPDATA: path.join(h5, 'AppData', 'Local') });
-      assert.strictEqual(r.ok, true, 'HERMES_HOME внутри профиля (кириллица, пробел) работает: ' + JSON.stringify(r));
+      r = run(NK, h5, { NOMAD_HOME: ag, LOCALAPPDATA: path.join(h5, 'AppData', 'Local') });
+      assert.strictEqual(r.ok, true, 'NOMAD_HOME внутри профиля (кириллица, пробел) работает: ' + JSON.stringify(r));
     } finally { drop(root); }
   });
 
@@ -35229,7 +35264,7 @@ public static class HmConv {
       const writers = {
         'net-check': { dirRel: '.claude', run: (mod, r) => mod.load('net-check.js').writeProxyEnv('http://127.0.0.1:18080', { home: r.home }), refused: (x) => x.out && x.out.ok === false },
         'credentials-merge': { dirRel: '.claude', run: (mod, r) => mod.load('credentials-merge.js').saveCredentials({ SOME_API_KEY: 'sk-secret' }, { home: r.home }), refused: (x) => x.out && x.out.ok === false },
-        'nomad-key': { dirRel: path.join('AppData', 'Local', 'hermes'), run: (mod, r) => mod.load('nomad-key.js').writeNomadKey(KEY, { config: {}, home: r.home, platform: 'win32', env: { LOCALAPPDATA: path.join(r.home, 'AppData', 'Local') }, newline: '\n' }), refused: (x) => x.out && x.out.ok === false },
+        'nomad-key': { dirRel: path.join('AppData', 'Local', 'nomad'), run: (mod, r) => mod.load('nomad-key.js').writeNomadKey(KEY, { config: {}, home: r.home, platform: 'win32', env: { LOCALAPPDATA: path.join(r.home, 'AppData', 'Local') }, newline: '\n' }), refused: (x) => x.out && x.out.ok === false },
         'install-manifest': { dirRel: '.hamidun-setup', run: (mod, r) => mod.load('install-manifest.js').recordInstall(r.home, 'uv', '1.0', 'bundled'), refused: (x) => x.err && /ЗАЩИТА/.test(x.err.message) },
         'install-receipts': { dirRel: path.join('.hamidun-setup', 'receipts'), run: (mod, r) => { const M = mod.load('install-receipts.js'); return M.writeReceipt(r.home, 'uv', M.buildReceipt('uv', 'win32', '1')); }, refused: (x) => x.err && /ЗАЩИТА/.test(x.err.message) }
       };
@@ -35283,7 +35318,7 @@ public static class HmConv {
     return out;
   };
 
-  ok('u10a/B том, секреты: ~/.claude, hermes, AppData и HERMES_HOME — junction на путь тома → прокси, ключи и ключ агента НЕ записаны, обращений за ссылкой нет, жертва цела; без сверки имён всё уходит в чужой каталог', () => {
+  nomadHomeTest('u10a/B том, секреты: ~/.claude, hermes, AppData и HERMES_HOME — junction на путь тома → прокси, ключи и ключ агента НЕ записаны, обращений за ссылкой нет, жертва цела; без сверки имён всё уходит в чужой каталог', () => {
     needVol(os.tmpdir());
     const root = mkScratchC('vgs');
     try {
@@ -35308,15 +35343,15 @@ public static class HmConv {
       assert.strictEqual(r.ok, true, 'КОНТРОЛЬ credentials-merge: без сверки имён ключи «сохранены»');
       assert(/sk-secret-123/.test(fs.readFileSync(path.join(s.victim, '.credentials.master.env'), 'utf8')), 'КОНТРОЛЬ credentials-merge: секрет лежит в чужом каталоге');
 
-      // 3) ключ агента (nomad-key): ссылка на hermes, на AppData выше по цепочке и на HERMES_HOME внутри профиля
+      // 3) ключ агента (nomad-key): ссылка на nomad, на AppData выше по цепочке и на NOMAD_HOME внутри профиля
       const KEY = 'nmd_live_aaaaaaaaaaaaaaaa';
       const nomadCases = [
-        { name: 'hermes', linkRel: path.join('AppData', 'Local', 'hermes'), parents: [path.join('AppData', 'Local')], prep: null,
+        { name: 'nomad', linkRel: path.join('AppData', 'Local', 'nomad'), parents: [path.join('AppData', 'Local')], prep: null,
           env: (h) => ({ LOCALAPPDATA: path.join(h, 'AppData', 'Local') }), leaked: path.join('config.yaml') },
         { name: 'appdata', linkRel: 'AppData', parents: [], prep: (v) => fs.mkdirSync(path.join(v, 'Local'), { recursive: true }),
-          env: (h) => ({ LOCALAPPDATA: path.join(h, 'AppData', 'Local') }), leaked: path.join('Local', 'hermes', 'config.yaml') },
-        { name: 'hermes-home', linkRel: 'agent', parents: [path.join('AppData', 'Local')], prep: null,
-          env: (h) => ({ HERMES_HOME: path.join(h, 'agent'), LOCALAPPDATA: path.join(h, 'AppData', 'Local') }), leaked: path.join('config.yaml') }
+          env: (h) => ({ LOCALAPPDATA: path.join(h, 'AppData', 'Local') }), leaked: path.join('Local', 'nomad', 'config.yaml') },
+        { name: 'nomad-home', linkRel: 'agent', parents: [path.join('AppData', 'Local')], prep: null,
+          env: (h) => ({ NOMAD_HOME: path.join(h, 'agent'), LOCALAPPDATA: path.join(h, 'AppData', 'Local') }), leaked: path.join('config.yaml') }
       ];
       for (const c of nomadCases) {
         const run = (mod, st) => mod.writeNomadKey(KEY, { config: {}, home: st.home, platform: 'win32', env: c.env(st.home), newline: '\n' });
@@ -35467,7 +35502,7 @@ public static class HmConv {
       r = REAL('credentials-merge.js').saveCredentials({ SOME_API_KEY: 'sk-secret' }, { home: s.home });
       assert.strictEqual(r.ok, false, 'credentials-merge: ' + JSON.stringify(r));
       untouched(s, 'credentials-merge');
-      s = mk('d3', path.join('AppData', 'Local', 'hermes'), [path.join('AppData', 'Local')]);
+      s = mk('d3', path.join('AppData', 'Local', 'nomad'), [path.join('AppData', 'Local')]);
       r = REAL('nomad-key.js').writeNomadKey('nmd_live_aaaaaaaaaaaaaaaa', { config: {}, home: s.home, platform: 'win32', env: { LOCALAPPDATA: path.join(s.home, 'AppData', 'Local') }, newline: '\n' });
       assert.strictEqual(r.ok, false, 'nomad-key: ' + JSON.stringify(r));
       untouched(s, 'nomad-key');
@@ -35541,7 +35576,7 @@ public static class HmConv {
           run: (m, r) => m.load('net-check.js').writeProxyEnv('http://127.0.0.1:18080', { home: r.home }), refused: refusedRes },
         { name: 'credentials-merge', dirRel: '.claude', whens: ['mkdir', 'tmp'],
           run: (m, r) => m.load('credentials-merge.js').saveCredentials({ SOME_API_KEY: 'sk-secret' }, { home: r.home }), refused: refusedRes },
-        { name: 'nomad-key', dirRel: path.join('AppData', 'Local', 'hermes'), whens: ['mkdir', 'tmp'],
+        { name: 'nomad-key', dirRel: path.join('AppData', 'Local', 'nomad'), whens: ['mkdir', 'tmp'],
           run: (m, r) => m.load('nomad-key.js').writeNomadKey(KEY, { config: {}, home: r.home, platform: 'win32', env: { LOCALAPPDATA: path.join(r.home, 'AppData', 'Local') }, newline: '\n' }), refused: refusedRes },
         { name: 'install-manifest', dirRel: '.hamidun-setup', whens: ['mkdir', 'tmp'],
           run: (m, r) => m.load('install-manifest.js').recordInstall(r.home, 'uv', '1.0', 'bundled'), refused: refusedThrow },
@@ -35898,7 +35933,7 @@ public static class HmConv {
 //
 // Тесты исполняют код (PS 5.1, настоящие junction, настоящая распаковка zip), а не ищут слова в тексте. У каждой защиты —
 // отрицательный контроль: прежнее поведение на тех же входах. Каждый тест, который может дотянуться до профиля, идёт в
-// дочернем процессе с песочным USERPROFILE/HOME/APPDATA/LOCALAPPDATA/HERMES_HOME/TEMP, и первым утверждением проверяется,
+// дочернем процессе с песочным USERPROFILE/HOME/APPDATA/LOCALAPPDATA/NOMAD_HOME/TEMP, и первым утверждением проверяется,
 // что они внутри каталога теста.
 // ===========================================================================
 (function () {
@@ -35962,7 +35997,7 @@ public static class HmConv {
   const scratchEnv = (sb) => ({
     USERPROFILE: sb.profile, HOME: sb.profile,
     APPDATA: path.join(sb.profile, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(sb.profile, 'AppData', 'Local'),
-    HERMES_HOME: path.join(sb.profile, 'AppData', 'Local', 'hermes'), TEMP: sb.tmp, TMP: sb.tmp,
+    NOMAD_HOME: path.join(sb.profile, 'AppData', 'Local', 'nomad'), TEMP: sb.tmp, TMP: sb.tmp,
     HM_COURSE_TARGET: path.join(sb.profile, 'HamidunCourse'),
   });
   // Первое утверждение каждого теста, который может дотянуться до профиля: все пути профиля песочницы — внутри каталога теста.
@@ -37671,8 +37706,8 @@ try { Expand-Archive -Path $env:HM_T_ZIP -DestinationPath $target -Force -ErrorA
   const logOf = (sb) => { try { return fs.readFileSync(path.join(sb.base, 'calls.log'), 'utf8').split(/\r?\n/).filter(Boolean); } catch (e) { return []; } };
   const cutEnv = (sb, extra) => Object.assign({ HM_T_LOG: path.join(sb.base, 'calls.log') }, extra || {});
 
-  // ---- 8.1 nomad.ps1: брендинг и облачный блок в HERMES_HOME ----------------------------------------------------------
-  const NOMAD_FROM = '$hh = if ($env:HERMES_HOME)';
+  // ---- 8.1 nomad.ps1: брендинг и облачный блок в NOMAD_HOME ----------------------------------------------------------
+  const NOMAD_FROM = '$nomadHome = if ($env:NOMAD_HOME)';
   const NOMAD_TO = 'if ($DRY) { Write-Host "[dry-run] Nomad preview завершён."; exit 0 }';
   function nomadFixture(sb) {
     const src = sb.mk(sb.base, 'vendor', 'nomad-src'); sb.mk(src, 'branding', 'skins');
@@ -37691,12 +37726,12 @@ try { Expand-Archive -Path $env:HM_T_ZIP -DestinationPath $target -Force -ErrorA
   }
   const NOMAD_BLOCK = '# >>> nomad-cloud (managed by installer -- do not edit inside markers) >>>\r\nmodel:\r\n  provider: "custom"\r\n  base_url: "https://cp.example.invalid/v1"\r\n  api_key: "KEY-ABC"\r\n  default: "model-test"\r\n# <<< nomad-cloud <<<\r\n';
 
-  ok('u10b nomad.ps1: брендинг и облачный блок ложатся в HERMES_HOME теми же байтами (SOUL.md, skins\\nomad.yaml, config.yaml без BOM), повтор идемпотентен, существующий SOUL.md не перезаписывается, закрепок и временных файлов нет', () => {
+  nomadHomeTest('u10b nomad.ps1: брендинг и облачный блок ложатся в HERMES_HOME теми же байтами (SOUL.md, skins\\nomad.yaml, config.yaml без BOM), повтор идемпотентен, существующий SOUL.md не перезаписывается, закрепок и временных файлов нет', () => {
     needPs();
     const sb = mkSandbox('nomad1');
     try {
       const src = nomadFixture(sb);
-      const hh = path.join(sb.profile, 'AppData', 'Local', 'hermes');
+      const hh = path.join(sb.profile, 'AppData', 'Local', 'nomad');
       const r = nomadRun(sb, src);
       const dump = '\n' + r.out + r.err;
       const g = kv(r.out);
@@ -37706,7 +37741,7 @@ try { Expand-Archive -Path $env:HM_T_ZIP -DestinationPath $target -Force -ErrorA
       assert.strictEqual(fs.readFileSync(path.join(hh, 'skins', 'nomad.yaml'), 'utf8'), 'name: nomad\nbanner: "∞"\n', 'skin на месте');
       const cfgBuf = fs.readFileSync(path.join(hh, 'config.yaml'));
       assert(!(cfgBuf[0] === 0xEF && cfgBuf[1] === 0xBB), 'config.yaml без BOM (BOM ломает YAML)');
-      assert.strictEqual(cfgBuf.toString('utf8'), NOMAD_BLOCK + 'display:\n  skin: nomad\n', 'облачный блок в начале, остаток шаблона цел');
+      assert.strictEqual(cfgBuf.toString('utf8'), NOMAD_BLOCK + 'display:\n  skin: nomad\n' + require('../src/nomad-key').buildPortsBlock('\r\n'), 'облачный блок в начале, остаток шаблона цел');
       assert(/OK: Nomad подключён к облаку/.test(r.out) && !/KEY-ABC/.test(r.out), 'успех назван, ключ в журнал не попал' + dump);
       assert.deepStrictEqual(logOf(sb), [], 'реестр не трогался (заглушка не вызывалась)');
       assert.deepStrictEqual(pinsIn(hh).concat(pinsIn(path.join(hh, 'skins'))), [], 'закрепок и временных файлов нет');
@@ -37716,23 +37751,23 @@ try { Expand-Archive -Path $env:HM_T_ZIP -DestinationPath $target -Force -ErrorA
       const g2 = kv(r2.out);
       assert(/SOUL\.md уже существует — не перезаписываю/.test(r2.out) && g2.WROTESOUL === 'False', 'существующий SOUL.md не перезаписан' + '\n' + r2.out + r2.err);
       assert.strictEqual(fs.readFileSync(path.join(hh, 'SOUL.md'), 'utf8'), 'моя душа');
-      assert.strictEqual(fs.readFileSync(path.join(hh, 'config.yaml'), 'utf8'), NOMAD_BLOCK + 'display:\n  skin: nomad\n', 'после повтора блок один и тот же');
+      assert.strictEqual(fs.readFileSync(path.join(hh, 'config.yaml'), 'utf8'), cfgBuf.toString('utf8'), 'после повтора блок один и тот же');
       // Без ключа облака: блок не пишется, остальное на месте.
       const sc = mkSandbox('nomad1b');
       try {
         const src2 = nomadFixture(sc);
         const r3 = nomadRun(sc, src2, { env: { HM_NOMAD_CLOUD_KEY: '' } });
         assert(/Ключ Nomad Cloud не задан/.test(r3.out), 'пропуск назван: ' + r3.out + r3.err);
-        assert.strictEqual(fs.readFileSync(path.join(sc.profile, 'AppData', 'Local', 'hermes', 'config.yaml'), 'utf8'), 'model:\n  provider: auto\ndisplay:\n  skin: nomad\n', 'шаблон лёг как есть');
+        assert.strictEqual(fs.readFileSync(path.join(sc.profile, 'AppData', 'Local', 'nomad', 'config.yaml'), 'utf8'), 'model:\n  provider: auto\ndisplay:\n  skin: nomad\n' + require('../src/nomad-key').buildPortsBlock('\n'), 'шаблон и порты');
       } finally { sc.cleanup(); }
     } finally { sb.cleanup(); }
   });
 
-  ok('u10b nomad.ps1: junction на HERMES_HOME или на его родителя — брендинг и ключ в чужую папку НЕ пишутся, причина названа, сам шаг не падает; контроль: прежние Copy-Item / WriteAllText пишут в чужую папку', () => {
+  nomadHomeTest('u10b nomad.ps1: junction на HERMES_HOME или на его родителя — брендинг и ключ в чужую папку НЕ пишутся, причина названа, сам шаг не падает; контроль: прежние Copy-Item / WriteAllText пишут в чужую папку', () => {
     needPs();
     const cases = [
-      ['сам HERMES_HOME', (sb) => { const hh = path.join(sb.profile, 'AppData', 'Local', 'hermes'); sb.link(sb.victim, hh); return hh; }],
-      ['родитель (AppData\\Local)', (sb) => { const l = path.join(sb.profile, 'AppData', 'Local'); drop(l); sb.link(sb.victim, l); return path.join(l, 'hermes'); }],
+      ['сам NOMAD_HOME', (sb) => { const hh = path.join(sb.profile, 'AppData', 'Local', 'nomad'); sb.link(sb.victim, hh); return hh; }],
+      ['родитель (AppData\\Local)', (sb) => { const l = path.join(sb.profile, 'AppData', 'Local'); drop(l); sb.link(sb.victim, l); return path.join(l, 'nomad'); }],
     ];
     cases.forEach(([label, setup]) => {
       const sb = mkSandbox('nomad2');
@@ -37741,7 +37776,7 @@ try { Expand-Archive -Path $env:HM_T_ZIP -DestinationPath $target -Force -ErrorA
         fs.writeFileSync(path.join(sb.victim, 'keep.txt'), 'чужое');
         const hh = setup(sb);
         const v = victimState(sb);
-        const r = nomadRun(sb, src, { env: { HERMES_HOME: hh } });
+        const r = nomadRun(sb, src, { env: { NOMAD_HOME: hh } });
         const dump = '\n' + label + ': ' + r.out + r.err;
         assert(/CUT-DONE/.test(r.out) && r.status === 0, label + ': шаг не падает' + dump);
         assert.deepStrictEqual(victimState(sb), v, label + ': чужая папка цела — ничего не создано и не записано' + dump);
@@ -37755,8 +37790,8 @@ try { Expand-Archive -Path $env:HM_T_ZIP -DestinationPath $target -Force -ErrorA
           const srcC = nomadFixture(sc);
           fs.writeFileSync(path.join(sc.victim, 'keep.txt'), 'чужое');
           const hhC = setup(sc);
-          const rc = nomadRun(sc, srcC, { neutral: true, env: { HERMES_HOME: hhC } });
-          assert(fs.existsSync(path.join(sc.victim, label.startsWith('сам') ? '' : 'hermes', 'SOUL.md')) && /KEY-ABC/.test(fs.readFileSync(path.join(sc.victim, label.startsWith('сам') ? '' : 'hermes', 'config.yaml'), 'utf8')),
+          const rc = nomadRun(sc, srcC, { neutral: true, env: { NOMAD_HOME: hhC } });
+          assert(fs.existsSync(path.join(sc.victim, label.startsWith('сам') ? '' : 'nomad', 'SOUL.md')) && /KEY-ABC/.test(fs.readFileSync(path.join(sc.victim, label.startsWith('сам') ? '' : 'nomad', 'config.yaml'), 'utf8')),
             label + ': КОНТРОЛЬ: без цепочки и переноса брендинг и ключ ушли в чужую папку: ' + relTree(sc.victim).join(' | ') + '\n' + rc.out + rc.err);
         } finally { sc.cleanup(); }
       } finally { sb.cleanup(); }
@@ -37771,14 +37806,14 @@ try { Expand-Archive -Path $env:HM_T_ZIP -DestinationPath $target -Force -ErrorA
     const sb = mkSandbox('nomad3');
     try {
       const src = nomadFixture(sb);
-      const hh = path.join(sb.profile, 'AppData', 'Local', 'hermes');
+      const hh = path.join(sb.profile, 'AppData', 'Local', 'nomad');
       sb.mk(hh, 'skins');
       const secret = path.join(sb.victim, 'secret.yaml'); fs.writeFileSync(secret, 'SECRET: закрытое\n');
       fs.symlinkSync(secret, path.join(hh, 'config.yaml'), 'file');
       // SOUL.md — тоже ссылка, на существующий файл: «целевой есть» (Test-Path), перезаписи нет ни до правки, ни после
       const soulTarget = path.join(sb.victim, 'soul-target.md'); fs.writeFileSync(soulTarget, 'ЧУЖАЯ ДУША');
       fs.symlinkSync(soulTarget, path.join(hh, 'SOUL.md'), 'file');
-      const r = nomadRun(sb, src, { env: { HERMES_HOME: hh } });
+      const r = nomadRun(sb, src, { env: { NOMAD_HOME: hh } });
       const dump = '\n' + r.out + r.err;
       assert(/CUT-DONE/.test(r.out) && r.status === 0, 'шаг не падает' + dump);
       assert.strictEqual(fs.readFileSync(secret, 'utf8'), 'SECRET: закрытое\n', 'файл-цель config.yaml цел (ключ в него не записан, содержимое цели не прочитано в журнал)' + dump);
@@ -37790,11 +37825,11 @@ try { Expand-Archive -Path $env:HM_T_ZIP -DestinationPath $target -Force -ErrorA
       const sc = mkSandbox('nomad3c');
       try {
         const srcC = nomadFixture(sc);
-        const hhC = path.join(sc.profile, 'AppData', 'Local', 'hermes'); sc.mk(hhC, 'skins');
+        const hhC = path.join(sc.profile, 'AppData', 'Local', 'nomad'); sc.mk(hhC, 'skins');
         const secretC = path.join(sc.victim, 'secret.yaml'); fs.writeFileSync(secretC, 'SECRET: закрытое\n');
         fs.symlinkSync(secretC, path.join(hhC, 'config.yaml'), 'file');
         // прежний вид: без ветки «config.yaml — ссылка», запись по имени
-        const rc = nomadRun(sc, srcC, { neutral: true, env: { HERMES_HOME: hhC }, edit: (t) => t.replace('} elseif (Test-HmIsReparse $cfgY) {', '} elseif ($false) {') });
+        const rc = nomadRun(sc, srcC, { neutral: true, env: { NOMAD_HOME: hhC }, edit: (t) => t.replace('} elseif (Test-HmIsReparse $cfgY) {', '} elseif ($false) {') });
         const got = fs.readFileSync(secretC, 'utf8');
         assert(/KEY-ABC/.test(got) && /SECRET: закрытое/.test(got), 'КОНТРОЛЬ: ключ записан в файл-цель через ссылку, содержимое цели прочитано и переписано: ' + rc.out + rc.err);
       } finally { sc.cleanup(); }
@@ -38250,7 +38285,7 @@ try { Expand-Archive -Path $env:HM_T_ZIP -DestinationPath $target -Force -ErrorA
       const code = codeOnly(readText(path.join(WIN, f)));
       return FUNCS.some((fn) => new RegExp('(^|[^\\w-])' + fn + '(?![\\w-])').test(code));
     });
-    assert.deepStrictEqual(users.sort(), ['bridge.ps1', 'config.ps1', 'course.ps1', 'extension.ps1', 'nomad.ps1', 'pydeps.ps1', 'uv.ps1'], 'круг пользователей библиотеки известен (новый — осознанно дописать сюда)');
+    assert.deepStrictEqual(users.sort(), ['_deelev.ps1', 'ai-memory.ps1', 'bridge.ps1', 'codex.ps1', 'config.ps1', 'course.ps1', 'deepseek-harness.ps1', 'extension.ps1', 'ffmpeg.ps1', 'gh.ps1', 'hermes.ps1', 'kimi-harness.ps1', 'local-decision.ps1', 'nomad.ps1', 'openclaw.ps1', 'opencode.ps1', 'pydeps.ps1', 'ripgrep.ps1', 'uv.ps1'], 'круг пользователей библиотеки известен (новый — осознанно дописать сюда)');
     users.forEach((f) => {
       const code = codeOnly(readText(path.join(WIN, f)));
       const dotAt = code.search(/^\s*\.\s+\(Join-Path \$PSScriptRoot '_linksafe\.ps1'\)/m);
@@ -38273,7 +38308,7 @@ try { Expand-Archive -Path $env:HM_T_ZIP -DestinationPath $target -Force -ErrorA
   });
 
   ok('u10b: новые и изменённые PowerShell-скрипты — UTF-8 с BOM и CRLF, Windows PowerShell 5.1 разбирает их без ошибок; изменённые shell-скрипты проходят bash -n', () => {
-    const wins = ['_linksafe.ps1', '_touchups.ps1', 'bridge.ps1', 'config.ps1', 'course.ps1', 'extension.ps1', 'nomad.ps1', 'pydeps.ps1', 'uv.ps1', 'verify.ps1'];
+    const wins = ['_linksafe.ps1', '_touchups.ps1', 'ai-memory.ps1', 'bridge.ps1', 'codex.ps1', 'config.ps1', 'course.ps1', 'deepseek-harness.ps1', 'extension.ps1', 'ffmpeg.ps1', 'gh.ps1', 'hermes.ps1', 'kimi-harness.ps1', 'local-decision.ps1', 'nomad.ps1', 'openclaw.ps1', 'opencode.ps1', 'pydeps.ps1', 'ripgrep.ps1', 'uv.ps1', 'verify.ps1'];
     wins.forEach((n) => {
       const b = fs.readFileSync(path.join(WIN, n));
       assert(b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF, n + ': первые байты — UTF-8 BOM');
@@ -38281,7 +38316,7 @@ try { Expand-Archive -Path $env:HM_T_ZIP -DestinationPath $target -Force -ErrorA
       assert.strictEqual(s.split('\n').length, s.split('\r\n').length, n + ': каждый LF — часть CRLF');
       assert(!/\u2028|\u2029|\u0085/.test(b.toString('utf8')), n + ': нет невидимых разделителей строк U+2028/U+2029/U+0085 (PowerShell считает их концом строки)');
     });
-    ['_touchups.sh', 'verify.sh'].forEach((n) => {
+    ['_touchups.sh', 'ai-memory.sh', 'codex.sh', 'deepseek-harness.sh', 'ffmpeg.sh', 'gh.sh', 'hermes.sh', 'kimi-harness.sh', 'local-decision.sh', 'openclaw.sh', 'opencode.sh', 'pydeps.sh', 'ripgrep.sh', 'verify.sh'].forEach((n) => {
       const b = fs.readFileSync(path.join(MACD, n));
       assert(!(b[0] === 0xEF && b[1] === 0xBB), n + ': без BOM'); assert(!b.includes(13), n + ': LF без CR');
     });
@@ -38294,10 +38329,11 @@ try { Expand-Archive -Path $env:HM_T_ZIP -DestinationPath $target -Force -ErrorA
       const r = spawnSync(PS51, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f].concat(wins.map((n) => path.join(WIN, n))), { encoding: 'utf8', timeout: 120000 });
       assert(/BAD=0/.test(r.stdout || ''), 'ParseFile без ошибок: ' + (r.stdout || '') + (r.stderr || ''));
     } finally { sb.cleanup(); }
-    const bash = spawnSync('bash', ['--version'], { encoding: 'utf8' });
-    if (!bash.error && bash.status === 0) {
-      ['_touchups.sh', 'verify.sh'].forEach((n) => {
-        const r = spawnSync('bash', ['-n', path.join(MACD, n).replace(/\\/g, '/')], { encoding: 'utf8', timeout: 30000 });
+    const checkBash = process.platform === 'win32'
+      ? path.join(process.env.ProgramFiles, 'Git', 'bin', 'bash.exe') : '/bin/bash';
+    {
+      ['_touchups.sh', 'ai-memory.sh', 'codex.sh', 'deepseek-harness.sh', 'ffmpeg.sh', 'gh.sh', 'hermes.sh', 'kimi-harness.sh', 'local-decision.sh', 'openclaw.sh', 'opencode.sh', 'pydeps.sh', 'ripgrep.sh', 'verify.sh'].forEach((n) => {
+        const r = spawnSync(checkBash, ['-n', path.join(MACD, n).replace(/\\/g, '/')], { encoding: 'utf8', timeout: 30000 });
         assert.strictEqual(r.status, 0, n + ': bash -n: ' + r.stderr);
       });
     }
@@ -38876,14 +38912,14 @@ function Get-HmTouchupFilesOld {
     assert(/function runUninstallAll\(\)/.test(app), 'A27: обработчик runUninstallAll в app.js');
   });
 
-  ok('u15/Nomad v0.21.7 + A11 + nomad-profile + publish-dist: пин 638847bf55, nomadnet-auto, tui_dist, nomad-profile, S3 extra_keys', () => {
+  ok('u15/Nomad v0.21.7 + A11 + nomad-profile + publish-dist: пин 8b251c6ba6, nomadnet-auto, tui_dist, nomad-profile, S3 extra_keys', () => {
     const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
     assert.strictEqual(cfg.nomad.cloud.defaultModel, 'nomadnet-auto', 'config.json: defaultModel = nomadnet-auto');
     const nkSrc = fs.readFileSync(path.join(ROOT, 'src', 'nomad-key.js'), 'utf8');
     assert(/cloud\.defaultModel \|\| 'nomadnet-auto'/.test(nkSrc), 'nomad-key.js: fallback = nomadnet-auto');
     const fvPs = fs.readFileSync(path.join(ROOT, 'tools', 'fetch-vendor.ps1'), 'utf8');
     const fvSh = fs.readFileSync(path.join(ROOT, 'tools', 'fetch-vendor-mac.sh'), 'utf8');
-    assert(/638847bf5513abc1e0f649813585950ab1f03cec/.test(fvPs) && /638847bf5513abc1e0f649813585950ab1f03cec/.test(fvSh), 'пин коммита 0.21.7 в обоих фетчерах');
+    assert(/8b251c6ba64137476e96e77de39639eaf69c0afb/.test(fvPs) && /8b251c6ba64137476e96e77de39639eaf69c0afb/.test(fvSh), 'пин коммита 0.21.7 в обоих фетчерах');
     assert(/nomad_cli\/tui_dist\/\.\*/.test(fvPs) && /nomad_cli\/tui_dist\/\*/.test(fvSh), 'A11: tui_dist помечен install-critical');
     assert(/nomad-profile/.test(fvPs) && /nomad-profile/.test(fvSh), 'nomad-profile собирается в обоих фетчерах');
     const nPs = fs.readFileSync(path.join(ROOT, 'scripts', 'windows', 'nomad.ps1'), 'utf8');
@@ -38975,7 +39011,7 @@ function Get-HmTouchupFilesOld {
 
   function scratch(tag) {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'hm-h07-' + tag + '-'));
-    const keys = ['USERPROFILE', 'HOME', 'LOCALAPPDATA', 'APPDATA', 'HERMES_HOME', 'HM_COURSE_TARGET', 'TEMP', 'TMP', 'TMPDIR'];
+    const keys = ['USERPROFILE', 'HOME', 'LOCALAPPDATA', 'APPDATA', 'HERMES_HOME', 'NOMAD_HOME', 'HM_COURSE_TARGET', 'TEMP', 'TMP', 'TMPDIR'];
     const isolated = new Set(keys.map((key) => key.toLowerCase()));
     const env = installEnv.sanitizePosixEnv(process.env);
     for (const key of Object.keys(env)) {

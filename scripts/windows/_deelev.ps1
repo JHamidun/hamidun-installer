@@ -66,6 +66,18 @@ function Get-HmSelfIntegrity {
     return 'unknown'   # неизвестно -> трактуем как «возможно elevated» (fail-safe у вызывающего)
 }
 
+# --- Проверка повышенных прав администратора без зависимости от языка Windows (S-1-5-32-544) ---
+function Test-HmAdmin {
+    try {
+        $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal = New-Object System.Security.Principal.WindowsPrincipal($identity)
+        $adminSid = New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-544')
+        return [bool]$principal.IsInRole($adminSid)
+    } catch {
+        return $false
+    }
+}
+
 # --- Расширение установлено: каталог "<extId>-<версия>" в одном из Dirs. Точный префикс
 #     "<extId>-" + ЦИФРА версии (иначе `anthropic.claude-code-helper-1.0` даёт ложный PASS,
 #     ведь он тоже начинается с `anthropic.claude-code-`), ordinal-регистронезависимо,
@@ -679,6 +691,20 @@ function Get-HmDeElevLogPath {
     $safe = ([string]$Label) -replace '[^A-Za-z0-9._-]', '-'
     if (-not $safe) { $safe = 'deelev' }
     if ($safe.Length -gt 80) { $safe = $safe.Substring(0, 80) }
+    if ($env:HM_TEST_SANDBOX -eq '1') {
+        try {
+            $prof = $env:USERPROFILE
+            $sandbox = $env:HM_SANDBOX_DIR
+            if ($prof -notmatch '^[a-z]:[\\/]' -or $sandbox -notmatch '^[a-z]:[\\/]') { return '' }
+            . (Join-Path $PSScriptRoot '_linksafe.ps1')
+            $sandbox = ConvertTo-HmFullDirPath $sandbox
+            if ($sandbox -eq [IO.Path]::GetPathRoot($sandbox) -or -not (Test-HmPathInside $prof $sandbox)) { return '' }
+            $log = [IO.Path]::Combine([IO.Path]::GetFullPath($prof), '.hamidun-setup', 'deelev', $safe + '.log')
+            if (Find-HmLinkOnPath -Path $log -Anchor ([IO.Path]::GetPathRoot($log))) { return '' }
+            if ([IO.File]::Exists($log) -and (Get-Item -Force -LiteralPath $log -ErrorAction Stop).LinkType -eq 'HardLink') { return '' }
+            return $log
+        } catch { return '' }
+    }
     $prof = ''
     try { $prof = [Environment]::GetFolderPath('UserProfile') } catch { $prof = '' }
     if (-not $prof) { return '' }
@@ -695,6 +721,60 @@ function ConvertTo-HmPsLiteral {
     param([AllowEmptyString()][AllowNull()][string]$Value)
     if ($null -eq $Value) { return '' }
     return [regex]::Replace($Value, "['‘’‚‛]", '$0$0')
+}
+
+function Protect-HmLogLine {
+    param([string]$Line)
+    # Keep this function self-contained: its body is copied into the scheduled task.
+    if ($Line.Length -gt 32768) { return '<redacted: long diagnostic>' }
+    $Line = $Line -replace '\x1b\[[0-9;]*m', ''
+    $spans = New-Object System.Collections.ArrayList
+    $ic = [Text.RegularExpressions.RegexOptions]::IgnoreCase
+    $no = [Text.RegularExpressions.RegexOptions]::None
+    $sk = '[A-Za-z0-9_.-]*(?:api[_-]?key|access[_-]?key|private[_-]?key|token|secret|passw(?:or)?d|authorization|auth[_-]?(?:token|key)|cookie|session)[A-Za-z0-9_.-]*'
+    foreach ($vp in @('"(?:\\.|[^"\\])*"|''(?:\\.|[^''\\])*''|[^\s,;]+', '"[^"]*"|''[^'']*''|[^\s,;]+')) {
+        $rx = New-Object System.Text.RegularExpressions.Regex(('(?-i:(?<![A-Za-z0-9_]))(' + $sk + ')(["'']?\s*[=:]\s*)(' + $vp + ')'), $ic)
+        $m = $rx.Match($Line, 0)
+        while ($m.Success) {
+            $g3 = $m.Groups[3]
+            if ($g3.Value -ne '<secret>' -and -not ($m.Groups[1].Value -eq 'tokens' -and $g3.Value -notmatch '[A-Za-z0-9]{4}')) {
+                [void]$spans.Add(@($g3.Index, ($g3.Index + $g3.Length)))
+            }
+            if ($m.Index + 1 -ge $Line.Length) { break }
+            $m = $rx.Match($Line, $m.Index + 1)
+        }
+    }
+    foreach ($spec in @(
+        @('(?-i:(?<![A-Za-z0-9_]))authorization["'']?[ \t]*[:=][ \t]*([^\r\n]+)', $ic, 1),
+        @('(?<![A-Za-z0-9_])(?:sk-|nmd_|AIza|gh[pousr]_|github_pat_|npm_|xox[abprs]-)[A-Za-z0-9_-]+', $no, 0),
+        @('(?<![A-Za-z0-9_])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}', $no, 0),
+        @('(?-i:(?<![A-Za-z0-9_]))(?:Bearer|Basic)\s+([A-Za-z0-9._~+/=-]+)', $ic, 1),
+        @('(?-i:(?<![A-Za-z0-9_]))[a-z][a-z0-9+.-]*://([^\s/?#]+)@', $ic, 1)
+    )) {
+        $rx = New-Object System.Text.RegularExpressions.Regex($spec[0], $spec[1])
+        $m = $rx.Match($Line, 0)
+        while ($m.Success) {
+            $g = $m.Groups[$spec[2]]
+            if ($g.Length -gt 0 -and $g.Value -ne '<secret>') {
+                [void]$spans.Add(@($g.Index, ($g.Index + $g.Length)))
+            }
+            if ($m.Index + 1 -ge $Line.Length) { break }
+            $m = $rx.Match($Line, $m.Index + 1)
+        }
+    }
+    if ($spans.Count -gt 0) {
+        $sorted = @($spans | Sort-Object { $_[0] }, { $_[1] })
+        $merged = New-Object System.Collections.ArrayList
+        foreach ($s in $sorted) {
+            if ($merged.Count -gt 0 -and $s[0] -le $merged[$merged.Count - 1][1]) {
+                if ($s[1] -gt $merged[$merged.Count - 1][1]) { $merged[$merged.Count - 1][1] = $s[1] }
+            } else { [void]$merged.Add(@($s[0], $s[1])) }
+        }
+        for ($i = $merged.Count - 1; $i -ge 0; $i--) {
+            $Line = $Line.Substring(0, $merged[$i][0]) + '<secret>' + $Line.Substring($merged[$i][1])
+        }
+    }
+    return $Line
 }
 
 # Тело обёртки, которую планировщик исполняет от имени пользователя, — ЧИСТАЯ функция (строка).
@@ -724,9 +804,10 @@ function New-HmDeElevWrapperBody {
         "`$env:PSModulePath='$s32Lit\WindowsPowerShell\v1.0\Modules'`n" +
         "`$env:Path='$s32Lit;$srLit;$s32Lit\WindowsPowerShell\v1.0'`n" +
         "if(-not (@(& '$whoLit' /groups 2>`$null) -match 'S-1-16-8192')){ exit 210 }`n" +
+        "function Protect-HmLogLine { ${function:Protect-HmLogLine} }`n" +
         "`$l='$logLit'`n" +
         "if(`$l){ try{ `$d=[IO.Path]::GetDirectoryName(`$l); if(-not [IO.Directory]::Exists(`$d)){ [void][IO.Directory]::CreateDirectory(`$d) }; if([IO.File]::Exists(`$l) -and (New-Object IO.FileInfo(`$l)).Length -gt 524288){ [IO.File]::Delete(`$l) }; [IO.File]::AppendAllText(`$l, ('=== '+(Get-Date -Format s)+' route=task label=$Label ===' + [Environment]::NewLine)) }catch{ `$l='' } }`n" +
-        "`$o=@(& '$exeLit'$argLit 2>&1 | ForEach-Object { [string]`$_ })`n" +
+        "`$o=@(& '$exeLit'$argLit 2>&1 | ForEach-Object { Protect-HmLogLine ([string]`$_) })`n" +
         "`$c=`$LASTEXITCODE; if(`$null -eq `$c){`$c=0}`n" +
         "if(`$l){ try{ [IO.File]::AppendAllText(`$l, ((`$o + ('=== exit '+`$c+' ===')) -join [Environment]::NewLine) + [Environment]::NewLine) }catch{} }`n" +
         "exit `$c`n"
@@ -967,16 +1048,26 @@ function New-HmWinCommandLine {
 $script:HmMaxTokenCmdLine = 1024
 
 # Командная строка cmd.exe для запуска, где вывод программы дописывается в её журнал (пишет сам
-# ребёнок, на medium): ОДНА копия программы и одно перенаправление. LogPath пуст — без записи
+# ребёнок, на medium): перед записью hm-log-child фильтрует оба потока. LogPath пуст — без записи
 # (так запускают .cmd/.bat: CreateProcess сам их не исполняет, нужен cmd /c). /d — без AutoRun из
 # реестра, /e:on — расширения, /v:off — «!» в путях остаётся буквой. «%» отвергается: в cmd /c он
 # раскрывает переменные даже внутри кавычек, и путь «…%PATH%…» стал бы другим путём.
 function New-HmShellCmdLine {
-    param([string]$CmdExe, [string]$Exe, [string[]]$Arguments = @(), [string]$LogPath = '')
+    param([string]$CmdExe, [string]$Exe, [string[]]$Arguments = @(), [string]$LogPath = '', [switch]$MergeError)
     $all = @($CmdExe, $Exe, $LogPath) + @($Arguments)
     foreach ($a in $all) { if ([string]$a -match "[`"%`r`n`0]") { return '' } }
     $target = ((@($Exe) + @($Arguments)) | ForEach-Object { ConvertTo-HmWinArg $_ }) -join ' '
-    if ($LogPath) { $target += ' >>"' + $LogPath + '" 2>&1' }
+    if ($LogPath) {
+        $ps = Join-Path ([IO.Path]::GetDirectoryName($CmdExe)) 'WindowsPowerShell\v1.0\powershell.exe'
+        $scriptFile = Join-Path $PSScriptRoot '_deelev.ps1'
+        if ($scriptFile -match '[%"\r\n]') { return '' }
+        # -File consumes switches and empty strings specially. Prefix each child argument as data.
+        $childArgs = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $scriptFile, 'hm-log-child', $LogPath, $Exe)
+        $childArgs += @($Arguments | ForEach-Object { 'arg=' + $_ })
+        $target = New-HmWinCommandLine -Exe $ps -Arguments $childArgs
+    } elseif ($MergeError) {
+        $target += ' 2>&1'
+    }
     return (ConvertTo-HmWinArg $CmdExe) + ' /d /e:on /v:off /s /c "' + $target + '"'
 }
 
@@ -1024,13 +1115,27 @@ function New-HmShellLogPrepLine {
 # NoLog — журнал не предполагался (запуск окна редактора): Note пуст.
 # CmdScript — вместо Exe/Arguments готовый текст команды для cmd.exe (окно терминала без
 # файла-лаунчера, New-HmShellScriptLine): всегда прямая форма, журнала у такого запуска нет.
+# Gate 'blocked-script-ext' (W1-02) — Exe не программа, а файл сценария (.ps1/.psm1/.js/.mjs/.cjs/
+# .vbs/.wsf): CreateProcess его не исполняет, а «cmd /c <файл>» в записи журнала отдал бы его
+# сопоставленному приложению — npm.ps1 открылся бы в Блокноте вместо запуска. Такой план не
+# запускается ничем: Error заполнен, Reason называет файл. Сценарий запускают его интерпретатором
+# (powershell.exe -File, node.exe) или .cmd-обёрткой (npm.cmd), а не самим файлом.
 function Get-HmShellLaunchPlan {
     param([string]$CmdExe, [string]$Exe, [string[]]$Arguments = @(), [string]$LogPath = '', [string]$Label = '', [switch]$NoLog,
           [string]$CmdScript = '')
     $max = 1024
     if ($script:HmMaxTokenCmdLine) { $max = [int]$script:HmMaxTokenCmdLine }
-    $plan = [pscustomobject]@{ Mode = ''; App = ''; Main = ''; Prep = ''; DirectApp = ''; DirectLine = ''; Note = ''; Error = '' }
-    $isBatch = ([string]$Exe -match '\.(cmd|bat)$')
+    $plan = [pscustomobject]@{ Mode = ''; App = ''; Main = ''; Prep = ''; DirectApp = ''; DirectLine = ''; Note = ''; Error = ''
+                               Gate = ''; Reason = '' }
+    # Хвостовые точки и пробелы Windows в имени файла отбрасывает («npm.ps1.» — это npm.ps1):
+    # сверяем расширение по тому имени, которое откроется на самом деле.
+    if (-not $CmdScript -and $Exe -and (([string]$Exe).TrimEnd([char[]]' .') -notmatch '\.(exe|com|cmd|bat)$')) {
+        $plan.Gate   = 'blocked-script-ext'
+        $plan.Reason = "Non-executable script extension passed to de-elevation: $Exe"
+        $plan.Error  = $plan.Reason
+        return $plan
+    }
+    $isBatch = (([string]$Exe).TrimEnd([char[]]' .') -match '\.(cmd|bat)$')
     if ($CmdScript) {
         $plan.DirectApp  = $CmdExe
         $plan.DirectLine = New-HmShellScriptLine -CmdExe $CmdExe -Script $CmdScript
@@ -1296,8 +1401,9 @@ function Resolve-HmShellWorkingDirectory {
 #                        (для -NoWait: 0, если за 3 с не упал);
 #   Gate 'refused'     — токен оболочки не medium или чужой учётной записи: НЕ запускаем;
 #   Gate 'unavailable' — запустить не удалось (нет оболочки, нет службы «Вторичный вход»,
-#                        нет прав, строка длиннее предела, рабочая папка не прошла проверку) —
-#                        ничего не запущено;
+#                        нет прав, строка длиннее предела, рабочая папка не прошла проверку,
+#                        вместо программы передан файл сценария — план 'blocked-script-ext',
+#                        Reason называет файл) — ничего не запущено;
 #   Gate 'unknown'     — процесс запущен, но не завершился за TimeoutSec (может ещё идти).
 #   Logged             — вывод программы дописан в её журнал (Get-HmShellLaunchPlan: 'logged');
 #                        иначе LogNote объясняет, почему вывода нет (журнал недоступен, строка
@@ -1499,8 +1605,40 @@ function Invoke-HmDeElevatedSafe {
         $shell = Invoke-HmAsShellUser -Exe $Exe -Arguments $Arguments -Label $Label -TimeoutSec $TimeoutSec
     }
     $res = Merge-HmDeElevResult -Task $task -Stage $stage -Shell $shell -LogPath (Get-HmDeElevLogPath -Label $Label)
-    Write-Host ('  ' + (Format-HmDeElevSummary -Label $Label -Result $res))
+    Write-Host ('  ' + (Protect-HmLogLine (Format-HmDeElevSummary -Label $Label -Result $res)))
     return $res
+}
+
+if ($MyInvocation.InvocationName -ne '.' -and $args.Count -ge 3 -and $args[0] -eq 'hm-log-child') {
+    # The shell-token parent already checked the duplicated token. Merge into a pipe so no raw
+    # output touches disk, drain even when a log write fails, and return the program's exit code.
+    $log = $args[1]
+    $exe = $args[2]
+    $childArgs = @(foreach ($arg in ($args | Select-Object -Skip 3)) {
+        if (-not $arg.StartsWith('arg=')) { exit 1 }
+        $arg.Substring(4)
+    })
+    $cmd = [IO.Path]::Combine([Environment]::SystemDirectory, 'cmd.exe')
+    $line = New-HmShellCmdLine -CmdExe $cmd -Exe $exe -Arguments $childArgs -MergeError
+    if (-not $line) { exit 1 }
+    $start = New-Object Diagnostics.ProcessStartInfo
+    $start.FileName = $cmd
+    $start.Arguments = $line.Substring((ConvertTo-HmWinArg $cmd).Length + 1)
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $start.CreateNoWindow = $true
+    try {
+        $proc = [Diagnostics.Process]::Start($start)
+        while ($null -ne ($line = $proc.StandardOutput.ReadLine())) {
+            if ($log) {
+                try { [IO.File]::AppendAllText($log, (Protect-HmLogLine $line) + [Environment]::NewLine) }
+                catch { $log = '' }
+            }
+        }
+        $proc.WaitForExit()
+        exit $proc.ExitCode
+    } catch { exit 1 }
+    finally { if ($proc) { $proc.Dispose() } }
 }
 
 # --- АВТО-УБОРКА при КАЖДОЙ загрузке примитива (дот-сорс из vscode.ps1/extension.ps1). ---

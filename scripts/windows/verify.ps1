@@ -383,8 +383,8 @@ if (-not (Test-Selected 'pydeps')) {
 } else {
     $pyExe = $null
     foreach ($c in @(
-        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'),
-        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'))) {
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'))) {
         if (Test-Path $c) { $pyExe = $c; break }
     }
     if (-not $pyExe) {
@@ -443,5 +443,238 @@ if (-not (Test-Selected 'extension')) {
     if ($extOk) { Write-Host "CHECK ok Расширение" } else { Write-Host "CHECK fail Расширение" }
 }
 
+
+# --- AI DriverPack: восемь необязательных компонентов (по умолчанию сняты) ---
+# Выбран в ЭТОМ прогоне (id есть в HM_SELECTED) — проверяем строго: встал — ok, нет — fail. Прежний код печатал
+# «skip» и по выбранному, но не вставшему компоненту (W1-09), и провал прятался серой строкой «не выбрано».
+# Осознанные пропуски (exit 120: уже стоял, найден хостовый Hermes) установщик сам убирает из HM_SELECTED перед
+# verify. Не выбранные строк не получают: восемь серых «не выбрано» на каждом финише были бы шумом. Без HM_SELECTED
+# (старый или ручной вызов) выбор неизвестен: стоящий компонент — ok, отсутствующий — skip, но не fail.
+# Только чтение файлов и PATH машины: verify идёт под администратором, бинари из профиля здесь не запускаются.
+$dpHome = $env:USERPROFILE
+try { if (Get-Command Get-HmProfileRoot -ErrorAction SilentlyContinue) { $dpRoot = Get-HmProfileRoot; if ($dpRoot) { $dpHome = $dpRoot } } } catch { }
+$dpBin = Join-Path $dpHome '.local\bin'
+$dpAppData = if ($env:APPDATA) { $env:APPDATA } else { Join-Path $dpHome 'AppData\Roaming' }
+function Get-HmDpMode([string]$id) {
+    if (-not $env:HM_SELECTED) { return 'legacy' }
+    if ($SelectedIds -contains $id) { return 'selected' }
+    return 'off'
+}
+function Test-HmDpFiles([string[]]$Paths) {
+    foreach ($p in $Paths) { if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { return $false } }
+    return $true
+}
+function Test-HmDpCommand([string]$Name) {
+    return [bool](Get-Command $Name -CommandType Application -ErrorAction SilentlyContinue)
+}
+# Строка чеклиста по режиму; ярлыки передаются готовыми строками (их сверяет тест с картой ярлыков рендерера).
+function Write-HmDpCheck {
+    param([string]$Mode, [bool]$Ok, [string]$OkLine, [string]$FailLine, [string]$SkipLine, [string]$Why = '')
+    if ($Mode -eq 'off') { return }
+    if ($Ok) { Write-Host $OkLine; return }
+    if ($Mode -eq 'selected') {
+        if ($Why) { Write-Host ('  ' + $Why) }
+        Write-Host $FailLine
+        return
+    }
+    Write-Host $SkipLine
+}
+$dpOk = (Test-Path -LiteralPath (Join-Path $dpAppData 'npm\codex.cmd') -PathType Leaf) -or
+        (Test-Path -LiteralPath (Join-Path $dpBin 'codex.cmd') -PathType Leaf) -or
+        (Test-Path -LiteralPath (Join-Path $dpBin 'codex.exe') -PathType Leaf) -or (Test-HmDpCommand 'codex')
+Write-HmDpCheck (Get-HmDpMode 'codex') $dpOk "CHECK ok Codex CLI" "CHECK fail Codex CLI" "CHECK skip Codex CLI" `
+    'Codex не найден: нет codex.cmd в npm-префиксе %APPDATA%\npm и в ~/.local\bin'
+$dpOk = Test-HmDpFiles @((Join-Path $dpHome '.ai-driverpack\deepseek\deepseek-agent.mjs'), (Join-Path $dpBin 'deepseek-code.cmd'))
+Write-HmDpCheck (Get-HmDpMode 'deepseek-harness') $dpOk "CHECK ok DeepSeek Harness" "CHECK fail DeepSeek Harness" "CHECK skip DeepSeek Harness" `
+    'нет рантайма ~/.ai-driverpack\deepseek\deepseek-agent.mjs или команды deepseek-code.cmd'
+$dpOk = Test-HmDpFiles @((Join-Path $dpHome '.ai-driverpack\kimi\kimi-agent.mjs'), (Join-Path $dpBin 'kimi-code.cmd'))
+Write-HmDpCheck (Get-HmDpMode 'kimi-harness') $dpOk "CHECK ok Kimi Harness" "CHECK fail Kimi Harness" "CHECK skip Kimi Harness" `
+    'нет рантайма ~/.ai-driverpack\kimi\kimi-agent.mjs или команды kimi-code.cmd'
+$dpOk = Test-HmDpFiles @((Join-Path $dpHome '.ai-driverpack\hermes\venv\Scripts\hermes.exe'),
+                         (Join-Path $dpHome '.ai-driverpack\hermes\config.yaml'), (Join-Path $dpBin 'hermes-harness.cmd'))
+Write-HmDpCheck (Get-HmDpMode 'hermes') $dpOk "CHECK ok Hermes Harness" "CHECK fail Hermes Harness" "CHECK skip Hermes Harness" `
+    'нет hermes.exe в изолированном окружении ~/.ai-driverpack\hermes\venv, профиля config.yaml или команды hermes-harness.cmd'
+# Nomad, OpenClaw, OpenCode — те же правила режима, что у пакета выше (выбран — ok/fail, не выбран — строки нет).
+# Nomad — своя команда nmd (имя hermes он больше не занимает): шим uv в ~/.local\bin или сам uv-тул nomad-agent.
+$dpOk = (Test-Path -LiteralPath (Join-Path $dpBin 'nmd.exe') -PathType Leaf) -or
+        (Test-Path -LiteralPath (Join-Path $dpAppData 'uv\tools\nomad-agent\Scripts\nmd.exe') -PathType Leaf) -or
+        (Test-Path -LiteralPath (Join-Path $dpHome '.local\share\uv\tools\nomad-agent\Scripts\nmd.exe') -PathType Leaf) -or
+        (Test-HmDpCommand 'nmd')
+Write-HmDpCheck (Get-HmDpMode 'nomad') $dpOk "CHECK ok Nomad" "CHECK fail Nomad" "CHECK skip Nomad" `
+    'Nomad не найден: нет команды nmd.exe в ~/.local\bin и uv-тула nomad-agent (%APPDATA%\uv\tools\nomad-agent)'
+# OpenClaw — npm-пакет в префиксе %APPDATA%\npm (openclaw.ps1): команда openclaw.cmd и сам пакет.
+$dpOk = (Test-HmDpFiles @((Join-Path $dpAppData 'npm\openclaw.cmd'), (Join-Path $dpAppData 'npm\node_modules\openclaw\package.json'))) -or
+        (Test-Path -LiteralPath (Join-Path $dpBin 'openclaw.cmd') -PathType Leaf) -or
+        (Test-Path -LiteralPath (Join-Path $dpBin 'openclaw.exe') -PathType Leaf) -or (Test-HmDpCommand 'openclaw')
+Write-HmDpCheck (Get-HmDpMode 'openclaw') $dpOk "CHECK ok OpenClaw" "CHECK fail OpenClaw" "CHECK skip OpenClaw" `
+    'OpenClaw не найден: нет openclaw.cmd и пакета node_modules\openclaw в npm-префиксе %APPDATA%\npm'
+# OpenCode — один бинарь opencode.exe в ~/.local\bin (opencode.ps1); штатный установщик OpenCode кладёт его в ~/.opencode\bin.
+$dpOk = (Test-Path -LiteralPath (Join-Path $dpBin 'opencode.exe') -PathType Leaf) -or
+        (Test-Path -LiteralPath (Join-Path $dpHome '.opencode\bin\opencode.exe') -PathType Leaf) -or (Test-HmDpCommand 'opencode')
+Write-HmDpCheck (Get-HmDpMode 'opencode') $dpOk "CHECK ok OpenCode" "CHECK fail OpenCode" "CHECK skip OpenCode" `
+    'OpenCode не найден: нет opencode.exe ни в ~/.local\bin, ни в ~/.opencode\bin'
+$dpOk = Test-HmDpFiles @((Join-Path $dpHome '.ai-memory\ai-memory-runtime.mjs'), (Join-Path $dpBin 'ai-decide.cmd'))
+Write-HmDpCheck (Get-HmDpMode 'ai-memory') $dpOk "CHECK ok Память ИИ" "CHECK fail Память ИИ" "CHECK skip Память ИИ" `
+    'нет рантайма памяти ~/.ai-memory\ai-memory-runtime.mjs или команды ai-decide.cmd'
+$dpOk = (Test-Path -LiteralPath (Join-Path $dpBin 'gh.exe') -PathType Leaf) -or (Test-HmDpCommand 'gh') -or
+        ($env:ProgramFiles -and (Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'GitHub CLI\gh.exe') -PathType Leaf))
+Write-HmDpCheck (Get-HmDpMode 'gh') $dpOk "CHECK ok GitHub CLI" "CHECK fail GitHub CLI" "CHECK skip GitHub CLI" `
+    'gh.exe не найден ни в ~/.local\bin, ни в PATH компьютера'
+$dpOk = (Test-Path -LiteralPath (Join-Path $dpBin 'rg.exe') -PathType Leaf) -or (Test-HmDpCommand 'rg')
+Write-HmDpCheck (Get-HmDpMode 'ripgrep') $dpOk "CHECK ok ripgrep" "CHECK fail ripgrep" "CHECK skip ripgrep" `
+    'rg.exe не найден ни в ~/.local\bin, ни в PATH компьютера'
+$dpOk = (Test-HmDpFiles @((Join-Path $dpBin 'ffmpeg.exe'), (Join-Path $dpBin 'ffprobe.exe'))) -or (Test-HmDpCommand 'ffmpeg')
+Write-HmDpCheck (Get-HmDpMode 'ffmpeg') $dpOk "CHECK ok FFmpeg" "CHECK fail FFmpeg" "CHECK skip FFmpeg" `
+    'ffmpeg.exe и ffprobe.exe не найдены в ~/.local\bin, ffmpeg нет и в PATH компьютера'
+# local-decision (аудит P2-05): «ok» — только у ГОТОВОГО компонента, а не «файлы на месте»; зеркало проверки готовности
+# в main.js. Только чтение файлов — бинари из профиля не запускаются (verify идёт под администратором). Готов, если:
+# роутер и хук в ~/.claude — обычные непустые файлы, не ссылки; settings.json похож на JSON-объект и в его массиве
+# UserPromptSubmit есть skill-decision-hook.mjs; разрешение ~/.ai-driverpack\local-decision.json (его снимает «Удалить»)
+# записало проверенную установщиком готовность — строки "ready": true, "onnxReady": true, "hookRegistered": true. Кроме
+# mock-установки внутри тестовой песочницы ("mock": true и HM_TEST_SANDBOX=1) ещё: ВСЕ пять файлов модели
+# memory-graph\onnx точного размера (без токенизатора и конфигов модель не поднимется) и SHA-256 четырёх малых,
+# decision-venv с Scripts\python.exe, маркером .hm-ready и пакетами onnxruntime, tokenizers, numpy в Lib\site-packages,
+# кэш роутера memory-graph\cache\skills_router_meta_<хранилище>.json. Личный роутер владельца hooks\skill-router-hook.py —
+# осознанный пропуск установщика (exit 120), а не поломка: красной строки по нему нет.
+$dpPersonal = Join-Path $dpHome '.claude\hooks\skill-router-hook.py'
+# Висячая ссылка на месте файла — тоже «личный роутер» (так считает и установщик); GetAttributes ссылку не раскрывает.
+$dpOwnRouter = (Test-Path -LiteralPath $dpPersonal) -or $(try { [bool]([System.IO.File]::GetAttributes($dpPersonal) -band [System.IO.FileAttributes]::ReparsePoint) } catch { $false })
+# Обычный файл, не ссылка (GetAttributes её не раскрывает); с $Size — ровно столько байт, без него — непустой.
+function Test-HmLdFile([string]$Path, [long]$Size = -1) {
+    try {
+        if (-not [IO.File]::Exists($Path)) { return $false }
+        if ([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReparsePoint) { return $false }
+        $len = (New-Object IO.FileInfo $Path).Length
+        if ($Size -ge 0) { return ($len -eq $Size) }
+        return ($len -gt 0)
+    } catch { return $false }
+}
+# Каталог, не ссылка и не junction.
+function Test-HmLdDir([string]$Path) {
+    try { return ([IO.Directory]::Exists($Path) -and -not ([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReparsePoint)) } catch { return $false }
+}
+# Текст обычного файла не больше $Max байт, похожий на JSON-объект (первый значимый символ «{», последний «}»), иначе $null.
+function Read-HmLdObjectText([string]$Path, [long]$Max) {
+    if (-not (Test-HmLdFile $Path)) { return $null }
+    try {
+        if ((New-Object IO.FileInfo $Path).Length -gt $Max) { return $null }
+        $t = [IO.File]::ReadAllText($Path).Trim([char[]]" `t`r`n")
+        if ($t.Length -ge 2 -and $t[0] -eq '{' -and $t[$t.Length - 1] -eq '}') { return $t }
+    } catch { }
+    return $null
+}
+# В массиве UserPromptSubmit (у любого вхождения ключа) есть skill-decision-hook.mjs. Скобки считаются вне JSON-строк, с
+# учётом «\»-экранирования: в командах соседних хуков бывают и «[», и «{», и кавычки. Массив длиннее 256 КБ — не найден.
+function Test-HmLdHookListed([string]$Text) {
+    $key = '"UserPromptSubmit"'
+    $ws = " `t`r`n"
+    $at = $Text.IndexOf($key, [StringComparison]::Ordinal)
+    while ($at -ge 0) {
+        $i = $at + $key.Length
+        while ($i -lt $Text.Length -and $ws.IndexOf($Text[$i]) -ge 0) { $i++ }
+        if ($i -lt $Text.Length -and $Text[$i] -eq ':') {
+            $i++
+            while ($i -lt $Text.Length -and $ws.IndexOf($Text[$i]) -ge 0) { $i++ }
+            if ($i -lt $Text.Length -and $Text[$i] -eq '[') {
+                $start = $i; $end = [Math]::Min($Text.Length, $i + 262144); $depth = 0; $inStr = $false
+                for (; $i -lt $end; $i++) {
+                    $c = $Text[$i]
+                    if ($inStr) {
+                        if ($c -eq '\') { $i++ } elseif ($c -eq '"') { $inStr = $false }
+                    } elseif ($c -eq '"') {
+                        $inStr = $true
+                    } elseif ($c -eq '[' -or $c -eq '{') {
+                        $depth++
+                    } elseif ($c -eq ']' -or $c -eq '}') {
+                        $depth--
+                        if ($depth -eq 0) {
+                            if ($Text.IndexOf('skill-decision-hook.mjs', $start, $i - $start + 1, [StringComparison]::Ordinal) -ge 0) { return $true }
+                            break
+                        }
+                    }
+                }
+            }
+        }
+        $at = $Text.IndexOf($key, $at + $key.Length, [StringComparison]::Ordinal)
+    }
+    return $false
+}
+# Строка "<ключ>": true в тексте разрешения (из повторов, как и JSON.parse, решает последняя).
+function Test-HmLdFlag([string]$Text, [string]$Key) {
+    $m = [regex]::Matches($Text, '(?m)^[ \t]*"' + [regex]::Escape($Key) + '"[ \t]*:[ \t]*([^\s,]+)[ \t]*,?[ \t]*\r?$')
+    return ($m.Count -gt 0 -and $m[$m.Count - 1].Groups[1].Value -ceq 'true')
+}
+# SHA-256 файла потоком; сбой — пустая строка. Где реализация по умолчанию запрещена политикой FIPS — CryptoServiceProvider.
+function Get-HmLdSha256([string]$Path) {
+    $h = $null; $s = $null
+    try {
+        try { $h = [System.Security.Cryptography.SHA256]::Create() } catch { $h = New-Object System.Security.Cryptography.SHA256CryptoServiceProvider }
+        $s = [IO.File]::OpenRead($Path)
+        return ([BitConverter]::ToString($h.ComputeHash($s)) -replace '-', '').ToLowerInvariant()
+    } catch { return '' } finally { if ($s) { $s.Dispose() }; if ($h) { $h.Dispose() } }
+}
+# Чего не хватает до готовности — пункты через «; » (пусто — готов).
+function Get-HmLdProblems([string]$Root) {
+    $ch = Join-Path $Root '.claude'
+    $pack = Join-Path $Root '.ai-driverpack'
+    $permitPath = Join-Path $pack 'local-decision.json'
+    if (-not $(try { [void][IO.File]::GetAttributes($permitPath); $true } catch { $false })) {
+        return 'нет разрешения ~/.ai-driverpack\local-decision.json: компонент не установлен или удалён'
+    }
+    $miss = @()
+    if (-not (Test-HmLdFile (Join-Path $ch 'scripts\skill_decision_router.py'))) { $miss += 'нет роутера ~/.claude\scripts\skill_decision_router.py' }
+    if (-not (Test-HmLdFile (Join-Path $ch 'hooks\skill-decision-hook.mjs'))) { $miss += 'нет хука ~/.claude\hooks\skill-decision-hook.mjs' }
+    $settings = Read-HmLdObjectText (Join-Path $ch 'settings.json') 4194304
+    if (-not $settings -or -not (Test-HmLdHookListed $settings)) { $miss += 'хук skill-decision-hook.mjs не прописан в UserPromptSubmit файла ~/.claude\settings.json' }
+    $permit = Read-HmLdObjectText $permitPath 65536
+    $mock = $false
+    if (-not $permit) {
+        $miss += 'разрешение ~/.ai-driverpack\local-decision.json не читается как JSON-объект'
+    } else {
+        if (-not ((Test-HmLdFlag $permit 'ready') -and (Test-HmLdFlag $permit 'onnxReady') -and (Test-HmLdFlag $permit 'hookRegistered'))) {
+            $miss += 'разрешение ~/.ai-driverpack\local-decision.json не подтверждает готовность (нужны "ready": true, "onnxReady": true, "hookRegistered": true)'
+        }
+        $mock = (Test-HmLdFlag $permit 'mock') -and ([string]$env:HM_TEST_SANDBOX -eq '1')
+    }
+    if ($mock) { return ($miss -join '; ') }
+    $onnx = Join-Path $ch 'memory-graph\onnx'
+    foreach ($m in @(
+            @{ Name = 'model_quantized.onnx'; Bytes = 118308126; Sha = '' },
+            @{ Name = 'tokenizer.json'; Bytes = 17082913; Sha = 'b60b6b43406a48bf3638526314f3d232d97058bc93472ff2de930d43686fa441' },
+            @{ Name = 'config.json'; Bytes = 673; Sha = '05b570bff786faa5c4604152aa16f19f77ed6dfc31e47dd0f3dd987078693ac7' },
+            @{ Name = 'tokenizer_config.json'; Bytes = 496; Sha = '3f5961b9ac86288cccdb97f32fb848d6187c78e1603958c53f3ea1f296b7d8a2' },
+            @{ Name = 'special_tokens_map.json'; Bytes = 280; Sha = '06e405a36dfe4b9604f484f6a1e619af1a7f7d09e34a8555eb0b77b66318067f' })) {
+        $f = Join-Path $onnx $m.Name
+        if (-not (Test-HmLdFile $f $m.Bytes)) {
+            $miss += ('нет файла модели ~/.claude\memory-graph\onnx\' + $m.Name + ' размером ' + $m.Bytes + ' байт')
+        } elseif ($m.Sha -and ((Get-HmLdSha256 $f) -cne $m.Sha)) {
+            $miss += ('файл модели ~/.claude\memory-graph\onnx\' + $m.Name + ' не совпадает по SHA-256 — повреждён или подменён')
+        }
+    }
+    $venv = Join-Path $pack 'decision-venv'
+    if (-not [IO.File]::Exists((Join-Path $venv 'Scripts\python.exe'))) { $miss += 'нет интерпретатора ~/.ai-driverpack\decision-venv\Scripts\python.exe' }
+    if (-not (Test-HmLdFile (Join-Path $venv '.hm-ready'))) { $miss += 'нет маркера готовности ~/.ai-driverpack\decision-venv\.hm-ready' }
+    $pkgs = @('onnxruntime', 'tokenizers', 'numpy' | Where-Object { -not (Test-HmLdDir (Join-Path $venv ('Lib\site-packages\' + $_))) })
+    if ($pkgs.Count -gt 0) { $miss += ('нет пакетов ' + ($pkgs -join ', ') + ' в ~/.ai-driverpack\decision-venv\Lib\site-packages') }
+    $cache = Join-Path $ch 'memory-graph\cache'
+    $cacheOk = $false
+    if (Test-HmLdDir $cache) {
+        try {
+            foreach ($f in [IO.Directory]::GetFiles($cache, 'skills_router_meta_*.json')) {
+                if (([IO.Path]::GetFileName($f) -cmatch '^skills_router_meta_[0-9a-f]{16}\.json$') -and (Test-HmLdFile $f)) { $cacheOk = $true; break }
+            }
+        } catch { }
+    }
+    if (-not $cacheOk) { $miss += 'нет кэша роутера ~/.claude\memory-graph\cache\skills_router_meta_*.json' }
+    return ($miss -join '; ')
+}
+$dpOk = $dpOwnRouter
+$dpWhy = ''
+if (-not $dpOwnRouter -and (Get-HmDpMode 'local-decision') -ne 'off') {
+    $dpWhy = $(try { [string](Get-HmLdProblems $dpHome) } catch { 'проверка готовности не удалась: ' + $_.Exception.Message })
+    $dpOk = -not $dpWhy
+}
+if ($dpOwnRouter -and (Get-HmDpMode 'local-decision') -ne 'off') { Write-Host '  личный роутер владельца (hooks\skill-router-hook.py): Decision-модель намеренно не ставилась' }
+Write-HmDpCheck (Get-HmDpMode 'local-decision') $dpOk "CHECK ok Decision-модель ONNX" "CHECK fail Decision-модель ONNX" "CHECK skip Decision-модель ONNX" $dpWhy
 # Диагностика — не провал: всегда зелёный выход.
 exit 0

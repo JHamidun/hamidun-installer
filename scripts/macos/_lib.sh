@@ -191,12 +191,16 @@ persist_local_bin_path() {
   for rc in "$HOME/.zshrc" "$HOME/.bash_profile"; do
     # Создавать ~/.bash_profile «с нуля» опасно: bash-login читает ПЕРВЫЙ из
     # .bash_profile/.bash_login/.profile — новый .bash_profile замаскирует
-    # существующий ~/.profile с пользовательским PATH/env. Если создаём —
-    # сначала подключаем .profile.
+    # существующий ~/.bash_login или ~/.profile с пользовательским PATH/env.
+    # Если создаём — сначала подключаем .bash_login (если есть) или .profile.
     if [ ! -e "$rc" ]; then
       : > "$rc"
-      if [ "$rc" = "$HOME/.bash_profile" ] && [ -f "$HOME/.profile" ]; then
-        printf '[ -f "$HOME/.profile" ] && . "$HOME/.profile"\n' >> "$rc"
+      if [ "$rc" = "$HOME/.bash_profile" ]; then
+        if [ -f "$HOME/.bash_login" ]; then
+          printf '[ -f "$HOME/.bash_login" ] && . "$HOME/.bash_login"\n' >> "$rc"
+        elif [ -f "$HOME/.profile" ]; then
+          printf '[ -f "$HOME/.profile" ] && . "$HOME/.profile"\n' >> "$rc"
+        fi
       fi
     fi
     if ! grep -qF 'HAMIDUN_LOCAL_BIN' "$rc" 2>/dev/null; then

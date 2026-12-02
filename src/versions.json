@@ -1,0 +1,49 @@
+{
+  "updatedAt": "2026-12-01",
+  "runtimes": {
+    "git": "2.56.1.2",
+    "node": "24.23.0",
+    "python": "3.12.10",
+    "uv": "0.13.10",
+    "claudeCode": "2.1.333",
+    "codexCli": "0.172.0",
+    "gh": "2.106.0",
+    "ripgrep": "16.0.0",
+    "ffmpeg": "9.1",
+    "handy": "0.10.2",
+    "vscode": "1.148.0",
+    "cursor": "3.32.24",
+    "extension": "2.1.333",
+    "mascot": "0.9.1"
+  },
+  "nomad": {
+    "version": "0.21.7",
+    "commit": "8b251c6ba64137476e96e77de39639eaf69c0afb",
+    "cloudApi": "https://cp.nomadnet.ai/v1"
+  },
+  "hermes": {
+    "version": "0.23.5",
+    "package": "NousResearch/hermes-agent@v0.23.5",
+    "safeHarness": true,
+    "python": "3.14"
+  },
+  "aiDriverPack": {
+    "aiMemory": "1.0.0",
+    "localDecision": "1.0.0",
+    "localDecisionModel": "Xenova/paraphrase-multilingual-MiniLM-L12-v2@2c4055b1",
+    "codex": "0.172.0",
+    "deepseek": "1.0.0",
+    "deepseekModel": "deepseek-flash",
+    "kimi": "1.1.0",
+    "kimiModel": "kimi-k3.1-pro",
+    "hermes": "0.23.5",
+    "openclaw": "2026.11.12",
+    "opencode": "2.4.3",
+    "kimiCode": "2.8.1"
+  },
+  "configPack": {
+    "repo": "https://github.com/JHamidun/claude-code-config-pack",
+    "commit": "59ae877dbf666ea94eb3069c3d62e2b014e69c9f",
+    "skillsCount": 330
+  }
+}

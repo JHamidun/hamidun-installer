@@ -11,8 +11,8 @@
  *   • всё непустое в vendor/apps, РЕКУРСИВНО (Confirm-HmArtifact ищет по ИМЕНИ файла,
  *     путь не важен — поэтому apps/claude-mascot/claude-mascot.exe тоже попадает);
  *   • vendor/course/vibecoding-course.zip — course.ps1 проверяет его fail-closed;
- *   • vendor/nomad-src.sha256 и vendor/nomad-src/pyproject.toml — nomad.ps1 верифицирует
- *     их перед установкой из непроверенного дерева.
+ *   • vendor/nomad-src.sha256, vendor/nomad-profile.sha256 и vendor/nomad-src/pyproject.toml — nomad.ps1
+ *     верифицирует их перед установкой из непроверенного дерева.
  * Ключ записи — БАЗОВОЕ имя файла, как в оригинале. Имена в этом наборе уникальны.
  *
  * Формат байт-в-байт как у ps1: те же поля, тот же порядок (сортировка по имени),
@@ -57,9 +57,21 @@ function walkFiles(dir, acc) {
 }
 
 const targets = walkFiles(path.join(VENDOR, 'apps'), []);
-for (const rel of ['course/vibecoding-course.zip', 'nomad-src.sha256', 'nomad-src/pyproject.toml']) {
+for (const rel of ['course/vibecoding-course.zip', 'nomad-src.sha256', 'nomad-profile.sha256', 'nomad-src/pyproject.toml']) {
   const p = path.join(VENDOR, rel);
   try { if (fs.statSync(p).size > 0) targets.push(p); } catch (e) { /* нет — пропускаем, как ps1 */ }
+}
+// Независимые SHA-256 пины манифестов офлайн-бандлов (hermes/openclaw качаются с S3 в HM_REMOTE_CACHE
+// и сверяют bundle-manifest.json с вшитым vendor/checksums.json по относительному ключу).
+const BUNDLE_MANIFEST_PINS = [
+  'hermes-bundle/bundle-manifest.json',
+  'openclaw-bundle/bundle-manifest.json',
+  'openclaw-bundle/SHA256SUMS',
+];
+const relTargets = [];
+for (const rel of BUNDLE_MANIFEST_PINS) {
+  const p = path.join(VENDOR, rel);
+  try { if (fs.statSync(p).size > 0) relTargets.push({ key: rel, file: p }); } catch (e) { /* бандл не собран */ }
 }
 
 if (!targets.length) {
@@ -67,15 +79,16 @@ if (!targets.length) {
   process.exit(2);
 }
 
-// Сортировка по ИМЕНИ файла — как Sort-Object Name в оригинале.
-targets.sort((a, b) => path.basename(a).localeCompare(path.basename(b), 'en'));
+// Сортировка по ключу — как Sort-Object Name в оригинале (относительные ключи бандлов — в том же порядке).
+const items = targets.map((p) => ({ key: path.basename(p), file: p })).concat(relTargets);
+items.sort((a, b) => a.key.localeCompare(b.key, 'en'));
 
 const entries = [];
-for (const p of targets) {
+for (const it of items) {
   const h = crypto.createHash('sha256');
-  h.update(fs.readFileSync(p));
-  entries.push('    "' + path.basename(p) + '": { "sha256": "' + h.digest('hex') +
-               '", "bytes": ' + fs.statSync(p).size + ' }');
+  h.update(fs.readFileSync(it.file));
+  entries.push('    "' + it.key + '": { "sha256": "' + h.digest('hex') +
+               '", "bytes": ' + fs.statSync(it.file).size + ' }');
 }
 
 const ts = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');

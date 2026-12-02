@@ -1,177 +1,205 @@
 <!DOCTYPE html>
-<html lang="ru" class="h-dark">
+<html lang="ru" class="h-dark" data-nd-theme="light" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <!-- img-src data: — ТОЛЬКО ради инлайн-картинок памятки START-HERE.html во
        встроенном просмотре (Shadow DOM); сеть/скрипты этим не ослабляются. -->
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self';" />
-  <title>Hamidun Setup</title>
+        content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none';" />
+  <title data-i18n="app.title">Hamidun Setup</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="i18n.css" />
 </head>
 <body class="h-frame">
   <!-- ============ STEP 0: WELCOME ============ -->
-  <!-- Первый экран для живого новичка: что это, зачем и как пройдёт установка.
-       Показывается ПЕРВЫМ (app.js/showInitialScreen). Приоритет у App-Translocation
-       стоп-экрана: при неполном офлайн-vendor приветствие пропускается. -->
   <main id="view-welcome" class="view">
     <header class="hero">
       <div class="brand">
-        <div class="hmark">H</div>
+        <!-- Омлетон — маскот установщика: клик или Enter — прыжок и смена позы (setupMascots в app.js). -->
+        <img class="mascot" src="mascot/watching.webp" width="52" height="52" draggable="false"
+             alt="Омлетон — маскот Hamidun" title="Омлетон поможет всё поставить"
+             data-i18n-attr="alt:mascot.alt;title:mascot.title_welcome" />
         <div>
-          <h1>Hamidun Setup</h1>
-          <p class="lead">Рабочее место для вайбкодинга — под ключ</p>
+          <h1 data-i18n="app.title">Hamidun Setup</h1>
+          <p class="lead" data-i18n="app.lead">Готовое рабочее место для вайбкодинга под ключ</p>
         </div>
       </div>
-      <img class="mascot" src="mascot/watching.webp" alt="Омлетон — маскот Hamidun" title="Омлетон поможет всё поставить">
+      <div class="header-right">
+        <button type="button" class="theme-toggle-btn" data-theme-toggle="1" aria-label="Toggle theme" title="Переключить светлую / тёмную тему Nomad">
+          <svg class="theme-icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="theme-icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span class="theme-toggle-label" data-i18n="theme.dark">Тёмная</span>
+        </button>
+        <div id="lang-switcher"></div>
+      </div>
     </header>
 
     <div class="scroll">
       <section class="wc">
-        <h2 class="wc-headline">За 15–40 минут у тебя будет готовое рабочее место для вайбкодинга</h2>
-        <p class="wc-sub">
-          Этот установщик сам поставит и настроит всё, что нужно: <b>Claude Code</b> — твоего ИИ-помощника,
-          редактор <b>VS Code</b>, а ещё <b>Node.js, Git и Python</b> и <b>личный конфиг Жемала</b>.
-          Чтобы ты не воевал с настройками, а сразу писал программы и сайты обычными словами — по-русски.
+        <h2 class="wc-headline" data-i18n="welcome.headline">Готовое рабочее место за 15–40 минут</h2>
+        <p class="wc-sub" data-i18n="welcome.sub">
+          Установщик настроит всё необходимое: Claude Code, VS Code, Node.js, Git, Python и сконфигурированные AI-харнессы.
         </p>
 
         <div class="wc-steps">
-          <div class="wc-steps-title">Как пройдёт установка</div>
+          <div class="wc-steps-title" data-i18n="welcome.steps_title">Как проходит установка</div>
           <ol class="wc-flow">
             <li class="wc-step">
-              <div class="wc-step-ico" aria-hidden="true">🧩</div>
+              <div class="wc-step-num">01</div>
               <div class="wc-step-body">
-                <div class="wc-step-h">1. Выберешь, что поставить</div>
-                <div class="wc-step-t">А проще — просто оставь как есть: по умолчанию уже собрано всё нужное для старта. Выбирать ничего не обязательно.</div>
+                <div class="wc-step-h" data-i18n="welcome.step1_h">1. Выбери, что ставить</div>
+                <div class="wc-step-t" data-i18n="welcome.step1_t">Или оставь как есть: всё нужное для старта выбрано по умолчанию.</div>
               </div>
             </li>
             <li class="wc-step">
-              <div class="wc-step-ico" aria-hidden="true">⏳</div>
+              <div class="wc-step-num">02</div>
               <div class="wc-step-body">
-                <div class="wc-step-h">2. Нажмёшь «Установить»</div>
-                <div class="wc-step-t">Дальше можно спокойно заниматься своими делами: установка идёт сама, обычно 15–40 минут, а прогресс виден на экране.</div>
+                <div class="wc-step-h" data-i18n="welcome.step2_h">2. Нажми «Установить»</div>
+                <div class="wc-step-t" data-i18n="welcome.step2_t">Установка идёт автоматически за 15–40 минут с живым выводом шагов.</div>
               </div>
             </li>
             <li class="wc-step">
-              <div class="wc-step-ico" aria-hidden="true">🎯</div>
+              <div class="wc-step-num">03</div>
               <div class="wc-step-body">
-                <div class="wc-step-h">3. Покажем, с чего начать</div>
-                <div class="wc-step-t">В конце будет три простых шага до первого результата. Ничего искать и гуглить не придётся.</div>
+                <div class="wc-step-h" data-i18n="welcome.step3_h">3. Получи первые шаги</div>
+                <div class="wc-step-t" data-i18n="welcome.step3_t">Три простых действия до первого работающего результата.</div>
               </div>
             </li>
             <li class="wc-step">
-              <div class="wc-step-ico" aria-hidden="true">🤖</div>
+              <div class="wc-step-num">04</div>
               <div class="wc-step-body">
-                <div class="wc-step-h">4. Застрял? Поможет бот</div>
-                <div class="wc-step-t">Бот-помощник <b id="wc-bot-handle">@vibecodeguidebot</b> проведёт за руку — даже если ты никогда раньше не общался с ИИ.</div>
+                <div class="wc-step-h" data-i18n="welcome.step4_h">4. Нужна помощь? Бот Ника подскажет</div>
+                <div class="wc-step-t"><span data-i18n="welcome.step4_t">Бот-помощник @vibecodeguidebot поможет при любых затруднениях.</span> <b id="wc-bot-handle" class="hidden">@vibecodeguidebot</b></div>
               </div>
             </li>
           </ol>
         </div>
 
-        <!-- «Что понадобится» — ДО установки, а не на финише. Про платную подписку и VPN
-             люди узнавали уже после двух гигабайт скачивания, и часть уходила со словами
-             «маркетинг чистой воды». Цифры здесь — те же, что на финише и в памятке. -->
-        <div class="wc-need" id="wc-need">
-          <div class="wc-need-title">Что понадобится</div>
-          <ul class="wc-need-list">
-            <li><span aria-hidden="true">💳</span> <b>Подписка Claude Pro — от $20 в месяц</b> (или ключ доступа к API). Сам установщик бесплатный, но без подписки Claude Code не заработает. Оформить её можно и после установки.</li>
-            <li><span aria-hidden="true">🌐</span> <b>VPN на весь компьютер</b> — для входа в Claude и работы с ним из России: режим TUN («весь трафик»), а не только браузер. <b>Для самой установки VPN не нужен</b> — кроме необязательных Claude Desktop, ChatGPT и Cursor: их сайты без VPN могут не открыться.</li>
-            <li><span aria-hidden="true">🪪</span> <b>Зарубежная карта и номер телефона</b> — для регистрации в Claude и оплаты подписки. Из России бывают отказы при регистрации и блокировки аккаунтов — мы не можем обещать, что получится. Подробности — в памятке «Что будет дальше?» (кнопка на следующем экране), раздел «Если ты в России».</li>
-            <li><span aria-hidden="true">⏱</span> <b>15–40 минут</b> — столько обычно идёт установка; окно можно свернуть и заниматься своими делами.</li>
+        <div id="wc-need" class="wc-need">
+          <div class="wc-need-head">
+            <div class="wc-need-title" data-i18n="welcome.need_title">Что понадобится</div>
+            <button type="button" class="linkbtn wc-need-toggle" id="wc-need-toggle" aria-expanded="false" aria-controls="wc-need-list" data-i18n="welcome.need_more">Подробнее</button>
+          </div>
+          <ul class="wc-need-list" id="wc-need-list">
+            <li data-i18n-html="welcome.need_li_claude"><b>Подписка Claude Pro — от $20/мес</b> (или ключ API Anthropic) для работы в Claude Code после установки.</li>
+            <li data-i18n-html="welcome.need_li_vpn"><b>VPN на весь компьютер (режим TUN)</b> — понадобится после установки для входа в аккаунт из РФ. Для самой установки VPN не нужен — кроме необязательных Claude Desktop, ChatGPT и Cursor.</li>
+            <li data-i18n-html="welcome.need_li_reg"><b>Зарубежная карта и номер телефона</b> — для оплаты и кода подтверждения: из России бывают отказы при регистрации и блокировки аккаунтов, мы не можем обещать беспроблемный вход; подробности есть в памятке.</li>
+            <li data-i18n-html="welcome.need_li_time"><b>15–40 минут свободного времени</b> — установка идёт сама, пока компоненты распаковываются и проверяются.</li>
           </ul>
         </div>
 
         <div class="wc-trust">
-          <span class="wc-trust-ico" aria-hidden="true">🔒</span>
-          <span class="wc-trust-text">
-            Всё — известный открытый софт, ничего скрытого и никакой рекламы. Полный список — на следующем экране.
-            <button type="button" id="btn-wc-what" class="linkbtn">Что именно установится?</button>
-          </span>
+          <div class="wc-trust-ico" aria-hidden="true">✓</div>
+          <div class="wc-trust-text">
+            <span data-i18n-html="welcome.trust_html"><b>Безопасно для твоего ПК.</b> Установщик не трогает личные файлы и ставит инструменты изолированно в профиль пользователя.</span>
+            <button type="button" class="linkbtn" id="btn-wc-what" data-i18n="welcome.btn_what">Что именно ставится?</button>
+          </div>
         </div>
       </section>
     </div>
 
     <footer class="actions wc-foot">
-      <div class="summary">Обычно занимает 15–40 минут. Прерваться и продолжить позже можно в любой момент.</div>
-      <button type="button" id="btn-welcome-go" class="btn btn-primary">Поехали →</button>
+      <div class="summary" id="welcome-summary" data-i18n="welcome.summary">Обычно занимает 15–40 минут. Можно прервать и продолжить в любой момент.</div>
+      <button type="button" id="btn-welcome-go" class="btn btn-primary" data-i18n="welcome.btn_go">Начать установку →</button>
     </footer>
   </main>
 
   <!-- ============ STEP 1: SELECT ============ -->
   <main id="view-select" class="view hidden">
-    <header class="hero">
+    <header class="hero compact">
       <div class="brand">
-        <div class="hmark">H</div>
+        <img class="mascot" src="mascot/watching.webp" width="44" height="44" draggable="false"
+             alt="Омлетон — маскот Hamidun" title="Омлетон следит, чтобы всё поставилось как надо"
+             data-i18n-attr="alt:mascot.alt;title:mascot.title_select" />
         <div>
-          <h1>Hamidun Setup</h1>
-          <p class="lead">Полностью настроенный Claude Code в один клик</p>
+          <h1 data-i18n="app.title">Hamidun Setup</h1>
+          <p class="lead" data-i18n="select.lead">AI DriverPack — выбери нужные агенты, память и инструменты</p>
         </div>
       </div>
-      <img class="mascot" src="mascot/watching.webp" alt="Омлетон — маскот Hamidun" title="Омлетон следит, чтобы всё поставилось как надо">
+      <div class="header-right">
+        <button type="button" class="theme-toggle-btn" data-theme-toggle="1" aria-label="Toggle theme" title="Переключить светлую / тёмную тему Nomad">
+          <svg class="theme-icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="theme-icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span class="theme-toggle-label" data-i18n="theme.dark">Тёмная</span>
+        </button>
+        <div id="lang-switch-container"></div>
+      </div>
     </header>
 
+    <div class="help-row">
+      <button type="button" class="linkbtn" id="btn-what-installs" data-i18n="select.btn_what_installs">Что попадёт на мой ПК?</button>
+      <button type="button" class="linkbtn" id="btn-what-next" data-i18n="select.btn_what_next">Что будет дальше?</button>
+      <button type="button" class="linkbtn" id="btn-what-next-ext" data-i18n="select.btn_what_next_ext">Памятка в браузере</button>
+      <button type="button" class="btn-nika-inline" id="btn-ask-nika-select">
+        <span class="copilot-dot" aria-hidden="true"></span>
+        <span data-i18n="select.ask_nika_btn">Спросить Нику</span>
+      </button>
+    </div>
+
+    <section id="select-nika-drawer" class="select-nika-drawer hidden" aria-label="Nika Setup Assistant">
+      <div class="select-nika-head">
+        <div class="copilot-brand">
+          <span class="copilot-dot" aria-hidden="true"></span>
+          <span data-i18n="copilot.drawer_title">Ника — локальный AI-ассистент установки</span>
+        </div>
+        <button type="button" class="copilot-toggle-btn" id="select-nika-close" aria-label="Close">✕</button>
+      </div>
+      <div class="copilot-quick-chips" id="select-nika-chips">
+        <button type="button" class="copilot-chip" data-q-key="copilot.q_harnesses" data-i18n="copilot.q_harnesses">Какие харнессы выбрать?</button>
+        <button type="button" class="copilot-chip" data-q-key="copilot.q_memory" data-i18n="copilot.q_memory">Как работает 5-слойная память?</button>
+        <button type="button" class="copilot-chip" data-q-key="copilot.q_vpn" data-i18n="copilot.q_vpn">Нужен ли VPN для установки?</button>
+        <button type="button" class="copilot-chip" data-q-key="copilot.q_safe" data-i18n="copilot.q_safe">Не затрёт ли мои настройки?</button>
+      </div>
+      <div id="select-nika-feed" class="select-nika-feed"></div>
+      <form id="select-nika-form" class="copilot-chat-form" autocomplete="off">
+        <input type="text" id="select-nika-input" class="copilot-chat-input" data-i18n-attr="placeholder:copilot.chat_placeholder" placeholder="Спроси Нику про ошибку, VPN, память или харнессы…" />
+        <button type="submit" id="select-nika-send" class="btn-sm primary copilot-chat-send" data-i18n="copilot.chat_send">Спросить</button>
+      </form>
+    </section>
+
+    <div class="preset-bar" id="preset-bar">
+      <button type="button" class="preset-btn active" id="preset-full" data-i18n="select.preset_full">Полный комплект (рекомендуется)</button>
+      <button type="button" class="preset-btn" id="preset-minimal" data-i18n="select.preset_minimal">Минимум (только Claude Code + конфиг)</button>
+    </div>
+
+    <nav class="driverpack-filter-bar" id="driverpack-filter-bar" aria-label="AI DriverPack Categories">
+      <button type="button" class="dp-filter-pill active" data-cat="all" data-i18n="select.cat_all">Все компоненты</button>
+      <button type="button" class="dp-filter-pill" data-cat="core" data-i18n="select.cat_core">База</button>
+      <button type="button" class="dp-filter-pill" data-cat="harnesses" data-i18n="select.cat_harnesses">AI-харнессы</button>
+      <button type="button" class="dp-filter-pill" data-cat="memory" data-i18n="select.cat_memory">Память и Decision</button>
+      <button type="button" class="dp-filter-pill" data-cat="utilities" data-i18n="select.cat_utilities">Утилиты</button>
+      <button type="button" class="dp-filter-pill" data-cat="extras" data-i18n="select.cat_extras">Дополнительно</button>
+    </nav>
+
+    <div id="preflight-warn" class="preflight-warn hidden"></div>
+
     <div class="scroll">
-      <!-- Снимаем страх «а не вирус ли» + показываем маршрут ДО установки. -->
-      <div class="help-row">
-        <!-- Подпись уточняется в app.js по изданию: офлайн ничего не качает, lite — качает. -->
-        <button type="button" id="btn-what-installs" class="linkbtn">📦 Что попадёт на мой ПК?</button>
-        <button type="button" id="btn-what-next" class="linkbtn">🧭 Что будет дальше?</button>
-        <!-- Памятка по умолчанию открывается ВНУТРИ окна (кнопка выше); браузер — только по явному клику. -->
-        <button type="button" id="btn-what-next-ext" class="linkbtn">↗ Памятка — в браузере</button>
-      </div>
-
-      <!-- B11: Пресеты выбора комплектации -->
-      <div id="preset-bar" class="preset-bar" role="group" aria-label="Режим комплектации">
-        <button type="button" id="preset-full" class="preset-btn active" data-preset="full">
-          📦 Полный комплект (рекомендуется)
-        </button>
-        <button type="button" id="preset-minimal" class="preset-btn" data-preset="minimal">
-          ⚡ Минимум (только Claude Code + конфиг)
-        </button>
-      </div>
-
-      <section id="groups" class="groups"></section>
+      <section class="groups" id="groups"></section>
 
       <section id="packs-wrap">
-        <div class="group-title">Наборы скиллов — поверх базы (по умолчанию включены все)</div>
+        <div class="group-title" id="packs-title" data-i18n="select.packs_title">Наборы скиллов (включены все по умолчанию)</div>
         <div class="packs-actions">
-          <button type="button" id="packs-all" class="linkbtn">Выбрать все</button>
-          <button type="button" id="packs-none" class="linkbtn">Снять все</button>
+          <button type="button" class="linkbtn" id="packs-all" data-i18n="select.packs_all">Выбрать все</button>
+          <button type="button" class="linkbtn" id="packs-none" data-i18n="select.packs_none">Снять все</button>
         </div>
-        <div id="packs" class="packs"></div>
-        <div class="packs-note">База (CLAUDE.md, роутинг, правила, агенты, команды + базовые скиллы) ставится всегда вместе с «Конфигом». Наборы лишь добавляют тематические скиллы — снятые просто не ставятся. Действуют только если выбран «Конфиг». Даже если снять все наборы («Снять все»), «чистого минимума» не будет: останутся 23 базовых скилла и те скиллы, которых нет ни в одном наборе (их тоже ставим всегда — несколько десятков, точное число зависит от версии конфига), а также агенты, команды и правила базы.</div>
+        <div class="packs" id="packs"></div>
+        <div class="packs-note" data-i18n="select.packs_note">После «Снять все» «чистого минимума» не будет: останутся 23 базовых скилла и навыки, которых нет ни в одном наборе.</div>
       </section>
     </div>
 
     <footer class="actions">
       <div class="actions-left">
-        <div class="summary" id="summary">Выбрано: 0</div>
-        <!-- Телеметрия установки (opt-out). Согласие снимается в момент нажатия
-             «Установить» (app.js/startInstall).
-             ВАЖНО: если человек пришёл по персональной ссылке бота, отчёт везёт его
-             идентификатор в Telegram (uid из имени скачанного файла) — иначе бот не
-             сможет помочь адресно. Значит называть отчёт «анонимным» НЕЛЬЗЯ: текст
-             ниже обязан оставаться правдой при включённой привязке. -->
-        <label class="ns-auto telemetry-opt"
-               title="Отчёт после установки: платформа, успех или упавшие компоненты с причиной, длительность. Тексты ошибок очищаются от путей, имени пользователя, почты и адресов. Журнал установки НЕ отправляется. Если ты пришёл по персональной ссылке помощника — отчёт привязывается к твоему Telegram, чтобы он мог подсказать по конкретной ошибке.">
+        <div class="summary" id="summary"></div>
+        <label class="telemetry-opt" for="telemetry-opt">
           <input type="checkbox" id="telemetry-opt" checked />
-          Отправлять отчёт об установке (помогает чинить ошибки и подсказывать в боте)
+          <span data-i18n="select.telemetry">Отправить отчёт об установке для диагностики</span>
         </label>
       </div>
       <div class="actions-right">
-        <!-- A27: «Удалить всё» — полное удаление управляемых компонентов установщика -->
-        <button type="button" id="btn-uninstall-all" class="btn-sm btn-danger-outline hidden"
-                title="Удалить все установленные компоненты этого установщика одним действием">Удалить всё…</button>
-        <!-- «Проверить и починить»: прогон ТОЛЬКО скрытого шага verify. Нужна тем, у кого всё
-             уже стоит: «Установить» у них погашена (нечего ставить), а известные неполадки в
-             профиле (настройки Claude Code, PATH, политика PowerShell, скрепка) чинит именно
-             verify. Ничего не переустанавливает. Показывается из app.js (refreshDerived),
-             когда ничего не выбрано и детекция закончилась. -->
-        <button type="button" id="btn-repair" class="btn-sm hidden"
-                title="Ничего не переустанавливает: проверяет, что уже стоит, и чинит известные неполадки в настройках твоего профиля">Проверить и починить</button>
-        <button type="button" id="btn-install" class="btn btn-primary">Установить</button>
+        <button type="button" id="btn-uninstall-all" class="btn-sm btn-danger-outline" title="Удалить все компоненты установщика с этого компьютера" data-i18n="select.btn_uninstall_all">Удалить всё…</button>
+        <button type="button" id="btn-repair" class="btn-sm hidden" title="Не перекачивает то, что уже стоит, и чинит известные неполадки в настройках твоего профиля" data-i18n="select.btn_repair">Проверить и починить</button>
+        <button type="button" id="btn-install" class="btn btn-primary" data-i18n="select.btn_install">Установить</button>
       </div>
     </footer>
   </main>
@@ -180,40 +208,81 @@
   <main id="view-progress" class="view hidden">
     <header class="hero compact">
       <div class="brand">
-        <div class="hmark">H</div>
+        <!-- alt прогресс-маскота пишет app.js (старт, финиш, повтор) — поэтому без data-i18n-attr:
+             русский текст переводит локализатор динамики, а не разметка. -->
+        <img id="mascot-progress" class="mascot" src="mascot/loading.webp" width="44" height="44" draggable="false" alt="Омлетон готовит окружение" />
         <div>
-          <h1 id="progress-title">Устанавливаю…</h1>
-          <p class="lead" id="progress-sub">Не закрывай окно до завершения.</p>
+          <h1 id="progress-title" data-i18n="progress.title_installing">Устанавливаю…</h1>
+          <p class="lead" id="progress-sub" data-i18n="progress.sub_installing">Пожалуйста, не закрывай окно до завершения процесса.</p>
         </div>
       </div>
-      <img class="mascot" src="mascot/loading.webp" alt="Омлетон готовит окружение">
+      <div class="header-right">
+        <!-- finish-clean: чистый финиш показывает что-то одно — «Что дальше» ИЛИ журнал с Никой. Переключает #finish-tab-log (повторный клик возвращает «Что дальше»); #finish-log-toggle — тот же клик, якорь для автотестов. -->
+        <div id="finish-switch" class="finish-switch hidden" role="tablist" aria-label="Вид финишного экрана" data-i18n-attr="aria-label:finish_clean.switch_label">
+          <button type="button" class="finish-switch-btn active" id="finish-tab-next" data-finish-view="next" role="tab" aria-selected="true" aria-controls="next-steps" data-i18n="finish_clean.tab_next">Что дальше</button>
+          <button type="button" class="finish-switch-btn" id="finish-tab-log" data-finish-view="log" role="tab" aria-selected="false" aria-controls="progress-layout"><span id="finish-log-toggle" data-i18n="finish_clean.tab_log">Журнал и Ника</span><span class="finish-switch-dot" aria-hidden="true"></span></button>
+        </div>
+        <button type="button" class="theme-toggle-btn" data-theme-toggle="1" aria-label="Toggle theme" title="Переключить светлую / тёмную тему Nomad">
+          <svg class="theme-icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="theme-icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span class="theme-toggle-label" data-i18n="theme.dark">Тёмная</span>
+        </button>
+      </div>
     </header>
 
-    <!-- Общий прогресс прогона. Просьба живых пользователей: по одному крутящемуся
-         спиннеру не понять, идёт процесс или всё встало. Проценты тут НАСТОЯЩИЕ —
-         доля завершённых компонентов; внутри шага скрипты прогресс не сообщают,
-         поэтому там показываются секунды, а не выдуманная полоса. -->
     <div id="run-progress" class="run-progress hidden">
       <div class="run-progress__bar"><div class="run-progress__fill" id="run-progress-fill"></div></div>
       <div class="run-progress__label" id="run-progress-label"></div>
     </div>
 
-    <!-- Заметная плашка помощи: заполняется renderProgressBotBanner, видна во время
-         установки и на финише (это тот же view). -->
     <div id="progress-bot-banner" class="progress-bot hidden"></div>
 
-    <section class="progress-layout">
+    <section class="progress-layout" id="progress-layout">
       <ul id="step-list" class="step-list"></ul>
       <div class="log-wrap">
-        <div class="log-head">Журнал</div>
+        <div class="log-head">
+          <span data-i18n="terminal.title">Журнал установки</span>
+          <span class="live-dot" title="Live IPC Stream Active"></span>
+        </div>
         <pre id="log" class="log"></pre>
       </div>
+      <aside id="nika-copilot" class="docked-panel liquid-glass" aria-label="Nika Diagnostics Copilot">
+        <div class="copilot-header">
+          <div class="copilot-brand">
+            <span class="copilot-avatar"></span>
+            <span class="copilot-title" data-i18n="copilot.title">Ника Copilot</span>
+            <span id="copilot-status-badge" class="badge online">online</span>
+          </div>
+          <button type="button" id="copilot-toggle-btn" class="copilot-toggle-btn" aria-label="Свернуть панель" title="Свернуть/развернуть">
+            <svg class="chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </div>
+        <div id="copilot-feed" class="copilot-feed" role="log" aria-live="polite">
+          <div class="copilot-card">
+            <div class="copilot-card-head">
+              <span class="severity-badge severity-info">INFO</span>
+            </div>
+            <div class="copilot-summary" data-i18n="copilot_ext.status_idle">Отслеживание потока установки в реальном времени...</div>
+          </div>
+        </div>
+        <div id="copilot-pills" class="copilot-pills-dock"></div>
+        <div id="copilot-qa-dock" class="copilot-qa-dock">
+          <div class="copilot-quick-chips" id="copilot-quick-questions">
+            <button type="button" class="copilot-chip" data-q-key="copilot.q_vpn" data-i18n="copilot.q_vpn">Нужен ли VPN для установки?</button>
+            <button type="button" class="copilot-chip" data-q-key="copilot.q_memory" data-i18n="copilot.q_memory">Как работает 5-слойная память?</button>
+          </div>
+          <form id="copilot-chat-form" class="copilot-chat-form" autocomplete="off">
+            <input type="text" id="copilot-chat-input" class="copilot-chat-input" data-i18n-attr="placeholder:copilot.chat_placeholder" placeholder="Спроси Нику про ошибку, VPN, память или харнессы…" />
+            <button type="submit" id="copilot-chat-send" class="btn-sm primary copilot-chat-send" data-i18n="copilot.chat_send">Спросить</button>
+          </form>
+        </div>
+      </aside>
     </section>
 
-    <section id="tips" class="tips hidden">
-      <img src="mascot/thinking.webp" alt="" class="tips-mascot">
+    <section id="tips" class="tips liquid-glass hidden">
+      <img class="tips-mascot" src="mascot/thinking.webp" width="38" height="38" draggable="false" alt="" />
       <div class="tips-body">
-        <div class="tips-label">Пока ставится — полезное про вайбкодинг</div>
+        <div class="tips-label" data-i18n="progress.tips_title">Совет по вайбкодингу</div>
         <div class="tips-text" id="tips-text"></div>
       </div>
     </section>
@@ -222,31 +291,33 @@
 
     <footer class="actions">
       <div class="summary" id="progress-summary"></div>
-      <button type="button" id="btn-finish" class="btn btn-primary hidden">Готово</button>
+      <button type="button" id="btn-finish" class="btn btn-primary hidden" data-i18n="progress.btn_finish">Готово</button>
     </footer>
   </main>
 
-  <!-- A27: Модальное окно подтверждения «Удалить всё» -->
+  <!-- Модальное окно подтверждения «Удалить всё» -->
   <div id="uninstall-all-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="uninstall-all-title">
     <div class="modal-card">
-      <div class="modal-emoji" aria-hidden="true">🧹</div>
-      <h2 id="uninstall-all-title" class="modal-title">Удалить все компоненты установщика?</h2>
+      <h2 id="uninstall-all-title" class="modal-title" data-i18n="modals.uninstall_title">Удалить все компоненты установщика?</h2>
       <div class="modal-body">
-        <p>Будут удалены управляемые компоненты установщика: <b>Скрепка (Claude Mascot)</b>, <b>AI-мост</b>, <b>Курс-симулятор</b>, <b>uv</b>, стартовая папка <code>~/HamidunStart</code> и служебный каталог <code>~/.hamidun-setup</code>.</p>
-        <p>Системные инструменты (Git, Node.js, VS Code, Claude CLI) и твои рабочие папки не затрагиваются.</p>
+        <p data-i18n="modals.uninstall_body1">Будут удалены управляемые компоненты установщика: виджет помощника, AI-мост, Курс-симулятор, uv, стартовая папка ~/HamidunStart и служебный каталог ~/.hamidun-setup.</p>
+        <p data-i18n="modals.uninstall_body2">Системные программы (Git, Node.js, VS Code) и личные файлы останутся нетронутыми.</p>
         <label class="uninstall-all-opt" for="uninstall-all-include-claude">
           <input type="checkbox" id="uninstall-all-include-claude" />
-          <span>Также удалить базу конфига <code>~/.claude</code> и <code>~/CLAUDE.md</code> (перед удалением секреты, ключи, память и история чатов будут сохранены в резервную копию <code>~/.claude-backup-…</code>)</span>
+          <span data-i18n="modals.uninstall_include_claude">Также удалить конфиг ~/.claude (резервные копии сохранятся)</span>
         </label>
         <div id="uninstall-all-status" class="uninstall-all-status"></div>
       </div>
       <div class="modal-actions modal-actions-split">
-        <button type="button" id="uninstall-all-cancel" class="btn-sm">Отмена</button>
-        <button type="button" id="uninstall-all-confirm" class="btn btn-danger">Удалить выбранное</button>
+        <button type="button" id="uninstall-all-cancel" class="btn-sm" data-i18n="modals.btn_cancel">Отмена</button>
+        <button type="button" id="uninstall-all-confirm" class="btn btn-danger" data-i18n="modals.btn_confirm_uninstall">Удалить выбранное</button>
       </div>
     </div>
   </div>
 
+  <script src="../i18n.js"></script>
+  <script src="locales-bundle.js"></script>
+  <script src="i18n-ui.js"></script>
   <script src="deps.js"></script>
   <script src="finish-link.js"></script>
   <script src="run-status.js"></script>

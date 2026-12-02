@@ -3,12 +3,25 @@
 # -VerifyOnly: ничего не качать, не создавать и не удалять — только проверить подписи издателей у того, что
 # уже лежит в vendor\apps (так его зовёт tools\regen-checksums.js перед записью манифеста). Код выхода:
 # 0 — всё подтверждено пином, 1 — нет.
+# -Refresh (то же — HM_VENDOR_REFRESH=1): перед загрузкой стереть vendor\apps, КРОМЕ скрепки (claude-mascot).
+# Без него каждый готовый файл получает «skip», и подъём версии (Git, Node, VS Code, Cursor, VSIX) в vendor
+# не доезжает: на диске остаётся прошлый установщик, а checksums.json снимается с него же.
 # Continue (not Stop): нативные команды (npm/pip) пишут notice в stderr — под Stop это рушит скрипт.
 param([switch]$VerifyOnly, [switch]$Release)
 $ErrorActionPreference = 'Continue'
 # -Release: релизная сборка (npm run dist / dist:win зовут `fetch:vendor -- -Release`). То же, что HM_RELEASE=1 в окружении:
 # без личного списка паттернов экспорт-фильтра nomad-src сборка останавливается (как в CI), а не предупреждает и едет дальше.
 if ($Release) { $env:HM_RELEASE = '1' }
+# -Refresh в param(...) не объявлен: сигнатура из двух ключей закреплена тестом (u11). В скрипте без
+# [CmdletBinding()] необъявленный ключ PowerShell не роняет, а кладёт в $args — разбираем его оттуда
+# (проверено в PS 5.1 и для -File, и для вызова через &). Неизвестный ключ — стоп, а не «молча
+# проигнорировать»: опечатка в -Refresh иначе дала бы обычный прогон со старыми установщиками.
+$HmRefresh = (("$env:HM_VENDOR_REFRESH").Trim().ToLowerInvariant() -in @('1', 'true', 'yes'))
+foreach ($hmArg in @($args)) {
+  if ("$hmArg" -in @('-Refresh', '--refresh', '/Refresh')) { $HmRefresh = $true; continue }
+  Write-Host ("[vendor] FATAL: неизвестный ключ «{0}». Ключи: -VerifyOnly, -Release, -Refresh (или HM_VENDOR_REFRESH=1)." -f $hmArg)
+  exit 2
+}
 $root  = Split-Path -Parent $PSScriptRoot
 $apps  = Join-Path $root 'vendor\apps'
 if (-not $VerifyOnly) { New-Item -ItemType Directory -Force $apps | Out-Null }
@@ -49,6 +62,15 @@ try { $HmSigners = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'vendor-signe
 if (-not $HmSigners -or -not $HmSigners.signed -or -not $HmSigners.unsigned -or -not $HmSigners.pythonSdists.pyaes.sha256) {
   Write-Host "[vendor] FATAL: tools\vendor-signers.json не читается или без разделов signed/unsigned/pythonSdists — без таблицы пинов качать установщики и пакеты нельзя."
   exit 1
+}
+# Модуль подписи на машине сборки не подгружается по имени, когда в системном PSModulePath каталоги
+# PowerShell 7 стоят раньше модулей Windows PowerShell: автозагрузка берёт Microsoft.PowerShell.Security
+# от семёрки, и 5.1 падает на его TypeData («член AuditToString уже существует»). Так было на машине
+# владельца 01.12.2026 — фетчер вставал на гейте ниже, не скачав ничего. Встроенный модуль 5.1 берём
+# явно из $PSHOME: это каталог самой Windows PowerShell, писать туда может только администратор.
+if (-not (Get-Command Get-AuthenticodeSignature -ErrorAction SilentlyContinue)) {
+  $hmSecPsd = Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1'
+  if (Test-Path -LiteralPath $hmSecPsd) { try { Import-Module -Name $hmSecPsd -ErrorAction Stop } catch { } }
 }
 # Проверять подпись нечем — стоп ДО первой загрузки, а не «удалить 200 МБ установщика, потому что
 # модуль безопасности не подгрузился» (Test-HmVendorSigner считает сбой чтения подписи подозрительным).
@@ -291,6 +313,44 @@ if ($VerifyOnly) {
   exit 0
 }
 
+# -Refresh / HM_VENDOR_REFRESH=1: стереть vendor\apps ДО первой загрузки — тогда «skip» не оставит прошлую версию.
+# Скрепка (apps\claude-mascot) остаётся: на Windows она не скачивается, а копируется из ЛОКАЛЬНОЙ сборки
+# (HM_MASCOT_SRC или %USERPROFILE%\claude-mascot\...). На машине без этой сборки стёртый exe вернуть нечем,
+# и FATAL-гейт скрепки ниже уронил бы сборку; свежая локальная сборка, если есть, всё равно ляжет поверх.
+# Удаление — через .NET, а не Remove-Item -Recurse: в Windows PowerShell 5.1 тот проходит СКВОЗЬ каталожные
+# ссылки и чистит их цель, а Directory.Delete в точку повторной обработки не заходит (удаляет саму ссылку).
+# Возвращает число удалённых объектов; не удалилось что-то — исключение (вызывающий говорит FATAL).
+function Clear-HmVendorAppsForRefresh {
+  param([Parameter(Mandatory = $true)][string]$Apps, [string[]]$Keep = @('claude-mascot'))
+  if (-not (Test-Path -LiteralPath $Apps)) { return 0 }
+  $removed = 0
+  foreach ($it in @(Get-ChildItem -LiteralPath $Apps -Force -ErrorAction SilentlyContinue)) {
+    if ($Keep -contains $it.Name) { Write-Host "  оставляю $($it.Name) (локальная сборка — не скачивается)"; continue }
+    $isLink = [bool]($it.Attributes -band [IO.FileAttributes]::ReparsePoint)
+    try {
+      if ($it.PSIsContainer) { [IO.Directory]::Delete($it.FullName, -not $isLink) }
+      else {
+        if ($it.Attributes -band [IO.FileAttributes]::ReadOnly) { $it.Attributes = $it.Attributes -band (-bnot [IO.FileAttributes]::ReadOnly) }
+        [IO.File]::Delete($it.FullName)
+      }
+    } catch { throw ("не удалилось {0}: {1}" -f $it.FullName, $_.Exception.Message) }
+    if (Test-Path -LiteralPath $it.FullName) { throw ("не удалилось {0} (файл держит другая программа?)" -f $it.FullName) }
+    $removed++
+  }
+  return $removed
+}
+
+if ($HmRefresh) {
+  Write-Host "[vendor] -Refresh: стираю vendor\apps (кроме claude-mascot) — всё скачается заново, «skip» прошлой версии не будет..."
+  try { $hmRemoved = Clear-HmVendorAppsForRefresh -Apps $apps }
+  catch {
+    Write-Host "[vendor] FATAL: -Refresh не очистил vendor\apps: $($_.Exception.Message)"
+    Write-Host "         Закрой программу, которая держит файл, и повтори — иначе «skip» снова оставит старую версию."
+    exit 1
+  }
+  Write-Host "  удалено объектов: $hmRemoved"
+}
+
 function Dl($url, $out) {
   if (Test-Path $out) {
     Write-Host "  skip $([IO.Path]::GetFileName($out))"
@@ -380,7 +440,12 @@ Write-Host "[vendor] Python (под версию сборочной машины
 # HM_PY_VERSION задаёт раздаваемый патч явно (колёса cp3XX совпадают у всех патчей одного
 # минора, поэтому минор обязан совпасть с Python сборочной машины). Без неё пользователи
 # получали ровно ту версию, что случайно стояла на машине сборки.
-$pyver = if ($env:HM_PY_VERSION) { $env:HM_PY_VERSION } else { (& python -c "import platform;print(platform.python_version())" 2>$null) }
+# Локальный 3.12.x раздаётся как 3.12.10: это последний патч 3.12 с официальным установщиком для Windows
+# (3.12.11 и новее выходят только исходниками — ссылка python-3.12.1x-amd64.exe отдала бы 404, а прошлый
+# python-setup.exe строкой ниже уже удалён), и он же объявлен в components.json (pydeps). Колёса cp312
+# у всех патчей минора общие, поэтому pywheels от локального 3.12.x к нему подходят.
+$pyLocalVer = "$(& python -c "import platform;print(platform.python_version())" 2>$null)".Trim()
+$pyver = if ($env:HM_PY_VERSION) { $env:HM_PY_VERSION } elseif ($pyLocalVer -like '3.12.*') { '3.12.10' } else { $pyLocalVer }
 if (-not $pyver) { $pyver = '3.12.10' }
 $localMinor = (& python -c "import sys;print('%d.%d' % sys.version_info[:2])" 2>$null)
 if ($env:HM_PY_VERSION -and $localMinor -and -not "$pyver".StartsWith("$localMinor.")) {
@@ -391,6 +456,19 @@ $pyInstaller = Join-Path $apps 'python-setup.exe'
 if (Test-Path $pyInstaller) { Remove-Item $pyInstaller -Force -ErrorAction SilentlyContinue }
 Write-Host "  версия: $pyver"
 Dl "https://www.python.org/ftp/python/$pyver/python-$pyver-amd64.exe" $pyInstaller
+# Расхождение с тем, что обещано человеку (components.json → pydeps), видно здесь, а не после релиза:
+# колёса снимаются под локальный Python, поэтому чинится оно Python 3.12 на машине сборки, а не флагом.
+try {
+  $pyDeclared = "$((@(([IO.File]::ReadAllText((Join-Path $root 'components.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json).groups |
+    ForEach-Object { $_.components } | Where-Object { $_.id -eq 'pydeps' }) | Select-Object -First 1).version)"
+  if ($pyDeclared -and $pyDeclared -ne $pyver) {
+    Write-Host "  ! ВНИМАНИЕ: в vendor уходит Python $pyver, а components.json (pydeps) объявляет $pyDeclared."
+    $pyDeclaredMinor = (($pyDeclared -split '\.')[0..1]) -join '.'
+    if (-not "$pyver".StartsWith("$pyDeclaredMinor.")) {
+      Write-Host "    Колёса pywheels снимаются под локальный Python — для паритета поставь на машину сборки Python $pyDeclaredMinor и повтори."
+    }
+  }
+} catch { Write-Host "  ! версию Python из components.json прочитать не удалось: $($_.Exception.Message)" }
 
 Write-Host "[vendor] Claude Code CLI -> npm cache (для офлайн -g установки)..."
 $cache = Join-Path $root 'vendor\npm-cache'
@@ -1262,6 +1340,19 @@ function Get-HmTreeSha256 {
     return ([BitConverter]::ToString($hb) -replace '-', '').ToLower()
 }
 
+# Дерево vendor и его манифест, которые в ЭТОМ прогоне собрать не удалось, убираются, а не остаются от
+# прошлого: checksums.json ниже заверил бы старое дерево как свежее, и сборка уехала бы с ним. Компонент
+# у пользователя тогда сделает graceful skip — честнее, чем прошлая версия под новым пином.
+function Remove-HmStaleVendorTree {
+  param([Parameter(Mandatory = $true)][string]$Tree, [Parameter(Mandatory = $true)][string]$Manifest)
+  foreach ($p in @($Manifest, $Tree)) {
+    if (-not (Test-Path -LiteralPath $p)) { continue }
+    Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $p) { Write-Host "  ! устаревшее $p удалить не удалось — убери вручную до сборки" }
+    else { Write-Host "  - убрано устаревшее $([IO.Path]::GetFileName($p)) (свежего в этом прогоне нет)" }
+  }
+}
+
 Write-Host "[vendor] Исходник Nomad → vendor\nomad-src (git archive merged-кода, БЕЗ .git; vendor-only установка)..."
 # Компонент Nomad объявлен? Друзьям не нужен доступ к репозиторию: код едет офлайн внутри
 # установщика. nomad-src приватный, в git НЕ коммитится (.gitignore vendor/). Нет
@@ -1276,18 +1367,31 @@ if ($componentsRawN -and $componentsRawN -match '"nomad"') {
   if (-not $agentRepo) { $agentRepo = 'D:\Nomad\hamidun-agent' }
   # ПИН релизной версии агента: дефолт = стабильный тег, НЕ движущийся main (зеркало
   # fetch-vendor-mac.sh). Бамп = сменить тег здесь и в fetch-vendor-mac.sh, либо env HM_NOMAD_REF.
-  # 18.10.2026: пин поднят на коммит 0.21.7 (638847bf55).
-  $nomadRef  = if ($env:HM_NOMAD_REF)        { $env:HM_NOMAD_REF }        else { '638847bf5513abc1e0f649813585950ab1f03cec' }
+  # 18.10.2026 пин встал на 638847bf55 — это коммит ДО подъёма версии: в его pyproject.toml 0.18.1, и UI
+  # после установки вечно предлагал обновиться до 0.21.7. 01.12.2026 пин поднят на сам коммит релиза
+  # 0.21.7 (8b251c6ba6) — держать синхронно с tools/fetch-vendor-mac.sh.
+  $nomadRef  = if ($env:HM_NOMAD_REF)        { $env:HM_NOMAD_REF }        else { '8b251c6ba64137476e96e77de39639eaf69c0afb' }
   $srcOut    = Join-Path $root 'vendor\nomad-src'
+  $srcSha    = Join-Path $root 'vendor\nomad-src.sha256'
+  # Пин обязан разрешаться в коммит ЭТОГО репозитория. Раньше неизвестный пин ронял git archive, а от
+  # прошлого прогона оставались vendor\nomad-src и его манифест: checksums.json заверял старое дерево, и
+  # сборка уезжала с ним под новым пином. Теперь такое дерево убирается (зеркало mac), Nomad — graceful skip.
+  $nomadCommit = ''
+  if (Test-Path (Join-Path $agentRepo '.git')) {
+    $nomadCommit = "$(& git -C $agentRepo rev-parse --verify --quiet "$nomadRef^{commit}" 2>$null)".Trim()
+  }
   if (-not (Test-Path (Join-Path $agentRepo '.git'))) {
     Write-Host "  ! репозиторий Nomad не найден ($agentRepo) — задай HM_NOMAD_AGENT_REPO. nomad-src НЕ вшит (компонент Nomad → graceful skip)."
+    Remove-HmStaleVendorTree -Tree $srcOut -Manifest $srcSha
+  } elseif ($nomadCommit -notmatch '^[0-9a-f]{40}$') {
+    Write-Host "  ! пин Nomad $nomadRef в $agentRepo не найден — другую версию НЕ подставляю. nomad-src НЕ вшит (компонент Nomad → graceful skip)."
+    Remove-HmStaleVendorTree -Tree $srcOut -Manifest $srcSha
   } else {
-    $resolved = (& git -C $agentRepo rev-parse --short $nomadRef 2>$null)
-    Write-Host "  ref $nomadRef → коммит $resolved"
+    Write-Host "  ref $nomadRef → коммит $nomadCommit"
     $tmpTar = Join-Path $env:TEMP 'nomad-src.tar'
     if (Test-Path $tmpTar) { Remove-Item $tmpTar -Force -ErrorAction SilentlyContinue }
     # git archive пишет корректный tar (пайп в PowerShell портит бинарь → используем --output).
-    & git -C $agentRepo archive --format=tar --output "$tmpTar" $nomadRef
+    & git -C $agentRepo archive --format=tar --output "$tmpTar" $nomadCommit
     if ((Test-Path $tmpTar) -and ((Get-Item $tmpTar).Length -gt 0)) {
       if (Test-Path $srcOut) { Remove-Item -Recurse -Force $srcOut -ErrorAction SilentlyContinue }
       New-Item -ItemType Directory -Force $srcOut | Out-Null
@@ -1320,7 +1424,7 @@ if ($componentsRawN -and $componentsRawN -match '"nomad"') {
       # `uv tool install` не требует тестов, сайт-доков и опциональных скиллов —
       # снимаем их, чтобы вшитый .7z оставался под лимитом mmap 32-битного
       # makensis (~2GB, target=portable). Иначе крупный агент рушит NSIS-сборку.
-      foreach ($drop in @('tests', 'website', 'optional-skills')) {
+      foreach ($drop in @('tests', 'website', 'optional-skills', 'tools\claude2hermes\tests')) {
         $dp = Join-Path $srcOut $drop
         if (Test-Path $dp) { Remove-Item -Recurse -Force $dp -ErrorAction SilentlyContinue }
       }
@@ -1329,40 +1433,57 @@ if ($componentsRawN -and $componentsRawN -match '"nomad"') {
         if (-not (Invoke-NomadSrcSanitize $srcOut)) { exit 1 }
         # #2: детерминированный SHA-256 дерева nomad-src → манифест vendor\nomad-src.sha256
         # (nomad.ps1 сверяет его fail-closed перед `uv tool install`, зеркало mac-гейта).
-        [IO.File]::WriteAllText((Join-Path $root 'vendor\nomad-src.sha256'), (Get-HmTreeSha256 $srcOut))
+        [IO.File]::WriteAllText($srcSha, (Get-HmTreeSha256 $srcOut))
         $mbn = [math]::Round(((Get-ChildItem $srcOut -Recurse -File | Measure-Object Length -Sum).Sum)/1MB, 0)
         Write-Host "  ok vendor\nomad-src ($mbn МБ, pyproject.toml на месте; фильтр пройден)"
       } else {
         Write-Host "  ! в vendor\nomad-src нет pyproject.toml — архив пустой/битый (компонент Nomad → graceful skip)."
+        Remove-HmStaleVendorTree -Tree $srcOut -Manifest $srcSha
       }
     } else {
       Write-Host "  ! git archive не создал tar — nomad-src НЕ вшит (компонент Nomad → graceful skip)."
+      Remove-HmStaleVendorTree -Tree $srcOut -Manifest $srcSha
     }
   }
   # Профиль Nomad (plugins/nomad, skills, mcp-servers, desktop UI) → vendor\nomad-profile
   $profRepo = if ($env:HM_NOMAD_PROFILE_DIR) { $env:HM_NOMAD_PROFILE_DIR } else { 'D:\Nomad\nomad-overlay\package' }
   $profOut  = Join-Path $root 'vendor\nomad-profile'
+  $profSha  = Join-Path $root 'vendor\nomad-profile.sha256'
   if (Test-Path (Join-Path $profRepo 'distribution.yaml')) {
     Write-Host "[vendor] Профиль Nomad из $profRepo → vendor\nomad-profile..."
     New-Item -ItemType Directory -Force $profOut | Out-Null
     & robocopy "$profRepo" "$profOut" /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+    $profRc = $LASTEXITCODE
     $global:LASTEXITCODE = 0
-    $scrubPy = 'D:\Nomad\nomad-installer\tools\scrub-vendor.py'
-    if ($py -and (Test-Path -LiteralPath $scrubPy)) {
-      & $py $scrubPy $profOut | Out-Host
-    }
-    $leakFileP = if ($env:HM_LEAK_PATTERNS_FILE) { $env:HM_LEAK_PATTERNS_FILE } else { Join-Path $PSScriptRoot 'leak-patterns.local.json' }
-    try {
-      $leakP = Get-HmLeakPatterns -LocalFile $leakFileP -EnvJson $env:HM_LEAK_PATTERNS -GenericRe $HM_LEAK_GENERIC_RE
-      $matchedP = @(Get-ChildItem -LiteralPath $profOut -File -Recurse -Force -ErrorAction SilentlyContinue |
-        Where-Object { Select-String -LiteralPath $_.FullName -Pattern $leakP.Patterns -Quiet -ErrorAction SilentlyContinue })
-      foreach ($fp in $matchedP) {
-        $txtP = [IO.File]::ReadAllText($fp.FullName)
-        foreach ($sp in $leakP.Scrubs) { $txtP = [regex]::Replace($txtP, $sp.Re, $sp.With.Replace('$', '$$'), [System.Text.RegularExpressions.RegexOptions]::IgnoreCase) }
-        [IO.File]::WriteAllText($fp.FullName, $txtP)
+    # robocopy: 0-7 — успех (биты «скопировано / лишнее удалено / расхождение»), 8 и выше — сбой копирования.
+    # Манифест профиля теперь идёт в checksums.json, поэтому неполное дерево не заверяем, а убираем.
+    if ($profRc -ge 8) {
+      Write-Host "  ! robocopy профиля Nomad завершился с кодом $profRc — профиль неполный, НЕ вшиваю."
+      Remove-HmStaleVendorTree -Tree $profOut -Manifest $profSha
+    } else {
+      $scrubPy = 'D:\Nomad\nomad-installer\tools\scrub-vendor.py'
+      if ($py -and (Test-Path -LiteralPath $scrubPy)) {
+        & $py $scrubPy $profOut | Out-Host
       }
-    } catch { }
-    [IO.File]::WriteAllText((Join-Path $root 'vendor\nomad-profile.sha256'), (Get-HmTreeSha256 $profOut))
+      $leakFileP = if ($env:HM_LEAK_PATTERNS_FILE) { $env:HM_LEAK_PATTERNS_FILE } else { Join-Path $PSScriptRoot 'leak-patterns.local.json' }
+      try {
+        $leakP = Get-HmLeakPatterns -LocalFile $leakFileP -EnvJson $env:HM_LEAK_PATTERNS -GenericRe $HM_LEAK_GENERIC_RE
+        $matchedP = @(Get-ChildItem -LiteralPath $profOut -File -Recurse -Force -ErrorAction SilentlyContinue |
+          Where-Object { Select-String -LiteralPath $_.FullName -Pattern $leakP.Patterns -Quiet -ErrorAction SilentlyContinue })
+        foreach ($fp in $matchedP) {
+          $txtP = [IO.File]::ReadAllText($fp.FullName)
+          foreach ($sp in $leakP.Scrubs) { $txtP = [regex]::Replace($txtP, $sp.Re, $sp.With.Replace('$', '$$'), [System.Text.RegularExpressions.RegexOptions]::IgnoreCase) }
+          [IO.File]::WriteAllText($fp.FullName, $txtP)
+        }
+      } catch { }
+      [IO.File]::WriteAllText($profSha, (Get-HmTreeSha256 $profOut))
+      Write-Host "  ok vendor\nomad-profile (nomad-profile.sha256 записан)"
+    }
+  } else {
+    # Нет источника — прошлый vendor\nomad-profile и его манифест не должны уехать в сборку как свежие
+    # (зеркало fetch-vendor-mac.sh, который убирает их до перевыкачки).
+    Write-Host "  (источник профиля Nomad не найден: $profRepo — задай HM_NOMAD_PROFILE_DIR; профиль НЕ вшит)"
+    Remove-HmStaleVendorTree -Tree $profOut -Manifest $profSha
   }
 } else {
   Write-Host "  (компонент nomad не объявлен в components.json — пропускаю nomad-src)"
@@ -1394,11 +1515,25 @@ try {
   if ($nomadShaChk) { $toHash += $nomadShaChk }
   $nomadPyproj = Get-Item (Join-Path $root 'vendor\nomad-src\pyproject.toml') -ErrorAction SilentlyContinue
   if ($nomadPyproj) { $toHash += $nomadPyproj }
-  $toHash | Sort-Object Name | ForEach-Object {
-    $fs = [IO.File]::OpenRead($_.FullName)
+  # Профиль Nomad: манифест его дерева (nomad-profile.sha256, тот же Get-HmTreeSha256) — туда же, как nomad-src.sha256.
+  # Без записи установке не с чем сверить сам манифест профиля, а запись докачки nomad (gatedFiles архива) не может
+  # на него сослаться. Пишется он выше только для целого профиля; устаревший убирается Remove-HmStaleVendorTree.
+  $nomadProfSha = Get-Item (Join-Path $root 'vendor\nomad-profile.sha256') -ErrorAction SilentlyContinue
+  if ($nomadProfSha -and $nomadProfSha.Length -gt 0) { $toHash += $nomadProfSha }
+  $hashItems = @($toHash | ForEach-Object { [pscustomobject]@{ Key = $_.Name; File = $_ } })
+  # Независимые SHA-256 пины манифестов офлайн-бандлов (hermes/openclaw качаются с S3 в HM_REMOTE_CACHE
+  # и сверяют bundle-manifest.json с вшитым vendor/checksums.json по относительному ключу).
+  foreach ($relPin in @('hermes-bundle/bundle-manifest.json', 'openclaw-bundle/bundle-manifest.json', 'openclaw-bundle/SHA256SUMS')) {
+    $pinItem = Get-Item (Join-Path $root ('vendor\' + ($relPin -replace '/', '\'))) -ErrorAction SilentlyContinue
+    if ($pinItem -and $pinItem.Length -gt 0) {
+      $hashItems += [pscustomobject]@{ Key = $relPin; File = $pinItem }
+    }
+  }
+  $hashItems | Sort-Object Key | ForEach-Object {
+    $fs = [IO.File]::OpenRead($_.File.FullName)
     try { $hb = $sha.ComputeHash($fs) } finally { $fs.Dispose() }
     $hex = ([BitConverter]::ToString($hb) -replace '-', '').ToLower()
-    [void]$entries.Add('    "' + $_.Name + '": { "sha256": "' + $hex + '", "bytes": ' + $_.Length + ' }')
+    [void]$entries.Add('    "' + $_.Key + '": { "sha256": "' + $hex + '", "bytes": ' + $_.File.Length + ' }')
   }
   $ts = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
   $json = "{`r`n  ""generatedAt"": ""$ts"",`r`n  ""algorithm"": ""sha256"",`r`n  ""files"": {`r`n" + ($entries -join ",`r`n") + "`r`n  }`r`n}`r`n"

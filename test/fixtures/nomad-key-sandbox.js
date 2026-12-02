@@ -1,13 +1,13 @@
 'use strict';
 
-// Песочница для проверки записи ключа Nomad на НАСТОЯЩЕЙ файловой системе (security-fix u6: HERMES_HOME).
+// Песочница для проверки записи ключа Nomad на НАСТОЯЩЕЙ файловой системе (security-fix u6: NOMAD_HOME).
 //
 // Зачем такая обвязка. Однажды прогон НОВОГО теста против ещё не исправленного кода записал поддельный ключ
 // в настоящий пользовательский конфиг агента: старый код игнорировал переданное окружение и брал process.env.
 // Поэтому проверка, которая может дотянуться до профиля, обязана быть безопасной САМА ПО СЕБЕ — даже если
 // проверяемый код регресснул или это его прежняя версия:
 //   1) родитель запускает этот файл ТОЛЬКО с песочным окружением (USERPROFILE, HOME, APPDATA, LOCALAPPDATA,
-//      HERMES_HOME, TEMP, TMP — внутри каталога песочницы);
+//      NOMAD_HOME, TEMP, TMP — внутри каталога песочницы);
 //   2) ПЕРВОЕ действие — до загрузки проверяемого модуля — проверить, что каждый корень, из которого модуль
 //      мог бы вывести путь (os.homedir(), перечисленные переменные, os.tmpdir()), лежит внутри песочницы, и
 //      что внутри неё лежит путь, который выбрал бы прежний код (по process.env); иначе — ответ unsafe и
@@ -19,7 +19,7 @@
 //   5) ответ — одна строка HMJSON:… в stdout.
 //
 // usage: node nomad-key-sandbox.js <config.json>
-//   config: { module, sandbox, nomadConfig, key, cases: [{ id, hermesHome | null }], observe: [абсолютные пути] }
+//   config: { module, sandbox, nomadConfig, key, cases: [{ id, nomadHome | null }], observe: [абсолютные пути] }
 
 const fs = require('fs');
 const os = require('os');
@@ -44,13 +44,13 @@ function main() {
   const E = process.env;
   const roots = {
     homedir: os.homedir(), USERPROFILE: E.USERPROFILE, HOME: E.HOME, APPDATA: E.APPDATA,
-    LOCALAPPDATA: E.LOCALAPPDATA, TEMP: E.TEMP, TMP: E.TMP, tmpdir: os.tmpdir(),
+    LOCALAPPDATA: E.LOCALAPPDATA, NOMAD_HOME: E.NOMAD_HOME, HERMES_HOME: E.HERMES_HOME, TEMP: E.TEMP, TMP: E.TMP, tmpdir: os.tmpdir(),
   };
   const outsideRoots = Object.keys(roots).filter((k) => roots[k] !== undefined && roots[k] !== '' && !within(roots[k]));
   if (outsideRoots.length) return out({ unsafe: true, why: 'корни вне песочницы', outsideRoots, roots });
   for (const c of cfg.cases) {
-    // путь, который выбрал бы ПРЕЖНИЙ код (HERMES_HOME без проверки, иначе LOCALAPPDATA\hermes)
-    const legacyDir = c.hermesHome ? c.hermesHome : path.join(E.LOCALAPPDATA || '', 'hermes');
+    // путь, который выбрал бы ПРЕЖНИЙ код (NOMAD_HOME без проверки, иначе LOCALAPPDATA\hermes)
+    const legacyDir = c.nomadHome ? c.nomadHome : path.join(E.LOCALAPPDATA || '', 'nomad');
     if (!within(legacyDir)) return out({ unsafe: true, why: 'путь прежнего кода вне песочницы', caseId: c.id, legacyDir });
   }
 
@@ -97,8 +97,8 @@ function main() {
   // 5) сценарии: вызов ровно так, как зовёт main.js (окружение НЕ передаётся — модуль берёт process.env)
   const results = [];
   for (const c of cfg.cases) {
-    if (c.hermesHome === null || c.hermesHome === undefined) delete process.env.HERMES_HOME;
-    else process.env.HERMES_HOME = c.hermesHome;
+    if (c.nomadHome === null || c.nomadHome === undefined) delete process.env.NOMAD_HOME;
+    else process.env.NOMAD_HOME = c.nomadHome;
     let res = null;
     let threw = null;
     try { res = NK.writeNomadKey(cfg.key, { config: cfg.nomadConfig }); } catch (e) { threw = String((e && e.message) || e); }

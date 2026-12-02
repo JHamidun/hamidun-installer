@@ -16,6 +16,12 @@ name: Build macOS LITE (.dmg, streaming)
 # Запуск: вкладка Actions -> "Build macOS LITE (.dmg, streaming)" -> Run workflow.
 # Результат кладётся под STAGING-ключ Hamidun-Setup-Mac-Lite.dmg — стабильный
 # Hamidun-Setup-Mac.dmg НЕ трогается (свап делает владелец после ручного теста).
+#
+# Нотаризация: сам .app нотаризуется и стейплится отдельным шагом «Notarize .app» (на ручном
+# запуске обязательно, обход — вход require_notarization=false); лёгкий том dmg отправляется
+# на нотаризацию «как получится» — отказ печатается из журнала Apple, но релиз не стопорит.
+# Реестр darwin возвращается в ветку коммитом, а если ветка защищена — PR-ом из
+# registry-sync/darwin-run<N> (нужно pull-requests: write); запасной путь — artifact.
 
 on:
   workflow_dispatch:
@@ -29,6 +35,17 @@ on:
           Релиз режется от известной точки, а не от движущейся ветки.
         required: false
         default: ''
+      require_notarization:
+        description: >-
+          Нотаризация .app обязательна: без вердикта Apple «Accepted» и застейпленного
+          тикета сборка падает и в S3 ничего не уходит. Снимай галочку только осознанно —
+          например, Apple отвечает 403, пока в developer.apple.com не принято обновлённое
+          соглашение. Тогда .app отправляется на нотаризацию «как получится», а dmg уходит
+          подписанным Developer ID, но без тикета: у человека — «повреждено» до правого
+          клика → «Открыть» (инструкция лежит на томе).
+        type: boolean
+        required: false
+        default: true
   # Запуск до мержа в main: workflow_dispatch доступен только для файлов дефолтной
   # ветки, поэтому обкатываем сборку пушем во временную ветку mac-lite/*.
   push:
@@ -60,14 +77,15 @@ jobs:
     env:
       HM_CONFIG_REF: ${{ inputs.config_ref }}
     permissions:
-      contents: write   # коммит обновлённого remote-components.json обратно в ветку
+      contents: write        # коммит обновлённого remote-components.json в ветку / ветка registry-sync/*
+      pull-requests: write   # PR синхронизации реестра, когда ветка (main) защищена от прямого push
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # Токен НЕ остаётся в .git/config (S-9, ревью): ниже `npm ci` исполняет install-скрипты ~390 пакетов
           # в этом же рабочем каталоге, и любой из них прочитал бы токен с правом contents: write. Он нужен
           # ровно одному шагу — «Commit updated remote-components.json back to branch» — и передаётся ему
-          # окружением (HM_GIT_TOKEN).
+          # окружением (HM_GIT_TOKEN для push, GH_TOKEN для PR синхронизации).
           persist-credentials: false
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -231,8 +249,11 @@ jobs:
         run: node tools/release-check.js --platform darwin
 
       # Реестр с darwin-записями обязан вернуться в репо: он вшивается в КАЖДУЮ следующую
-      # сборку (extraResources remote-components.json). Если ветка защищена и push невозможен —
-      # реестр всё равно уезжает artifact'ом, и об этом кричит лог.
+      # сборку (extraResources remote-components.json). Ветка защищена (main: прямой push
+      # запрещён правилами, ровно так 19.10.2026 реестр и остался на раннере) — тот же коммит
+      # уходит веткой registry-sync/darwin-run<N> и PR в защищённую ветку: вливание остаётся за
+      # владельцем, но записи не теряются. Не вышло и это (нет прав, Actions не разрешено
+      # создавать PR) — реестр всё равно уезжает artifact'ом, и об этом кричит лог.
       # if: always() — потому что публикация в S3 УЖЕ произошла шагом выше. Если этот шаг
       # пропустить из-за падения release-check, архивы окажутся выложены, а реестр,
       # который на них указывает, останется только на раннере: S3 и репозиторий разъедутся,
@@ -247,6 +268,8 @@ jobs:
           HM_REF_NAME: ${{ github.ref_name }}
           # Токен — только этому шагу: checkout выше не оставляет его в .git/config (persist-credentials: false).
           HM_GIT_TOKEN: ${{ github.token }}
+          # Тот же токен для gh (PR синхронизации); право на PR даёт pull-requests: write джоба.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           git config user.name "github-actions[bot]"
@@ -265,50 +288,203 @@ jobs:
                GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${HM_GIT_AUTH}" \
                git push origin "HEAD:${HM_REF_NAME}"; then
               echo "реестр запушен в ветку ${HM_REF_NAME}."
+              echo "- Реестр darwin: запушен в ${HM_REF_NAME}" >> "$GITHUB_STEP_SUMMARY"
             else
-              echo "=============================================================="
-              echo "ВНИМАНИЕ: PUSH НЕ ПРОШЁЛ (ветка защищена / нет прав)."
-              echo "Реестр с darwin-записями выложен ниже как artifact"
-              echo "  remote-components-darwin -> remote-components.json"
-              echo "СКАЧАЙ ЕГО И ЗАКОММИТЬ ВРУЧНУЮ, иначе следующая сборка потеряет"
-              echo "darwin-записи и лёгкий dmg останется без источников докачки."
-              echo "=============================================================="
+              # Прямой push не прошёл — обычно это защита main. Тот же коммит уходит своей веткой и PR в неё.
+              SYNC="registry-sync/darwin-run${GITHUB_RUN_NUMBER}"
+              echo "push в ${HM_REF_NAME} не прошёл (ветка защищена?) — несу реестр PR-ом из ${SYNC}."
+              PR_URL=""
+              SYNC_PUSHED=0
+              if GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+                 GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${HM_GIT_AUTH}" \
+                 git push origin "HEAD:refs/heads/${SYNC}"; then
+                SYNC_PUSHED=1
+                PR_BODY="$(printf '%s\n' \
+                  "Реестр докачки darwin после прогона mac-lite №${GITHUB_RUN_NUMBER}: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+                  "" \
+                  "Прямой push в «${HM_REF_NAME}» не прошёл (защита ветки). Архивы darwin уже лежат в S3, и lite-dmg этого прогона вшил ЭТОТ реестр;" \
+                  "пока PR не влит, следующая сборка возьмёт из ветки прежние записи darwin." \
+                  "" \
+                  "Вливать только самый новый PR синхронизации реестра, прежние — закрыть." \
+                  "Проверки CI на этом PR сами не стартуют (PR создан токеном Actions): запусти их вручную или закрой и снова открой PR.")"
+                PR_URL="$(gh pr create --repo "$GITHUB_REPOSITORY" --base "$HM_REF_NAME" --head "$SYNC" \
+                  --title "chore(registry): darwin remote components + sizes (mac-lite run ${GITHUB_RUN_NUMBER})" \
+                  --body "$PR_BODY" 2> "$RUNNER_TEMP/hm-pr.err")" || PR_URL=""
+                if [ -z "$PR_URL" ]; then sed 's/^/  gh: /' "$RUNNER_TEMP/hm-pr.err" || true; fi
+              fi
+              if [ -n "$PR_URL" ]; then
+                echo "PR синхронизации реестра: $PR_URL"
+                echo "::notice::реестр darwin ждёт вливания: $PR_URL"
+                echo "- Реестр darwin: PR $PR_URL — ветка ${HM_REF_NAME} защищена, влить вручную" >> "$GITHUB_STEP_SUMMARY"
+                # Прежние открытые PR синхронизации устарели: влитый позже старый PR откатил бы реестр.
+                OLD="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base "$HM_REF_NAME" --json number,headRefName \
+                  --jq '.[] | select(.headRefName | startswith("registry-sync/darwin-")) | "#\(.number) \(.headRefName)"' 2>/dev/null \
+                  | grep -v " ${SYNC}\$" || true)"
+                if [ -n "$OLD" ]; then
+                  echo "::warning::открыты прежние PR синхронизации реестра — вливать только $PR_URL, прежние закрыть: $(printf '%s' "$OLD" | tr '\n' ' ')"
+                fi
+              else
+                echo "=============================================================="
+                echo "ВНИМАНИЕ: PUSH НЕ ПРОШЁЛ, PR СИНХРОНИЗАЦИИ НЕ СОЗДАН"
+                echo "(ветка защищена / нет прав / Actions не разрешено создавать PR:"
+                echo " Settings → Actions → General → Workflow permissions)."
+                if [ "$SYNC_PUSHED" = "1" ]; then
+                  echo "Коммит лежит в ветке ${SYNC} — открой PR вручную:"
+                  echo "  ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${HM_REF_NAME}...${SYNC}?expand=1"
+                fi
+                echo "Реестр с darwin-записями выложен ниже как artifact"
+                echo "  remote-components-darwin -> remote-components.json + components.json"
+                echo "СКАЧАЙ ЕГО И ЗАКОММИТЬ ВРУЧНУЮ, иначе следующая сборка потеряет"
+                echo "darwin-записи и лёгкий dmg останется без источников докачки."
+                echo "=============================================================="
+                echo "- Реестр darwin: НЕ доставлен в ветку — artifact remote-components-darwin" >> "$GITHUB_STEP_SUMMARY"
+              fi
             fi
           fi
 
-      # Реестр выкладываем всегда (несколько КБ) — страховка на случай непрошедшего push.
+      # Реестр и размеры выкладываем всегда (несколько КБ) — страховка на случай непрошедшего push/PR.
+      # components.json — вместе с реестром: шаг sizes выше переписал в нём цифры darwin, и коммит
+      # несёт оба файла; без него ручное восстановление вернуло бы реестр с устаревшими размерами.
       - name: Upload registry as artifact (fallback to manual commit)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: remote-components-darwin
-          path: remote-components.json
+          path: |
+            remote-components.json
+            components.json
           if-no-files-found: warn
 
-      # Записываем App Store Connect API-ключ (.p8) из secret в файл для notarytool.
+      # Секрет подписи маяка завершения курса — отдельным шагом, как в build-mac.yml. Раньше в lite-
+      # воркфлоу его не было вовсе: build-lite.js берёт секрет из HM_COURSE_BEACON_SECRET или из кредов,
+      # а в CI нет ни того, ни другого (файл кредов несёт только ключи S3) — маяк уходил НЕПОДПИСАННЫМ.
+      # Читает секрет ТОЛЬКО этот шаг (`npm run beacon:stamp`, tools/stamp-beacon-secret.js) и кладёт в
+      # config.json на время сборки; build-lite.js видит заполненное поле и его не затирает, а в finally
+      # возвращает config.json к байтам ДО сборки (то есть с секретом — раннер эфемерный). Шагу сборки
+      # секрет не дан: там исполняется electron-builder со всем деревом зависимостей (S-9).
+      # Стоит ПОСЛЕ fetch-vendor-mac.sh (тот переписывает config.json) и ПОСЛЕ коммита реестра (тот
+      # добавляет в коммит только remote-components.json и components.json — config.json туда не попадёт).
+      # Нет секрета — маяк уйдёт неподписанным, сборка НЕ падает (см. комментарий в config.json).
+      - name: Stamp beacon secret (подпись маяка; в репозиторий не коммитится)
+        env:
+          HM_COURSE_BEACON_SECRET: ${{ secrets.HM_COURSE_BEACON_SECRET }}
+        run: npm run beacon:stamp
+
+      # electron-builder здесь только ПОДПИСЫВАЕТ .app ("notarize": false в package.json с 9f6b1f1:
+      # отказ Apple с HTTP 403 ронял сборку целиком). Нотаризация — отдельным шагом ниже, поэтому
+      # ни ключа App Store Connect, ни его идентификаторов этому шагу не дано (S-9).
+      - name: Build lite .app/.dmg (Developer ID signed, universal)
+        env:
+          CSC_LINK: ${{ secrets.APPLE_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.APPLE_CSC_KEY_PASSWORD }}
+        run: npm run dist:mac:lite
+
+      # Записываем App Store Connect API-ключ (.p8) из secret в файл для notarytool — ПОСЛЕ сборки:
+      # шагам с чужим кодом (npm ci, electron-builder) он не виден, а убирается после сборки тома.
       # Секрет — через env-блок, НЕ интерполяцией в run-текст (анти-паттерн: значение
       # попадает в сгенерированный скрипт шага; при set -x/ошибке шаблона риск утечки).
       - name: Prepare notarization API key
         env:
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: |
+          umask 077
           mkdir -p "$RUNNER_TEMP/asc"
           printf '%s' "$APPLE_API_KEY_P8" | base64 --decode > "$RUNNER_TEMP/asc/AuthKey.p8"
           echo "APPLE_API_KEY=$RUNNER_TEMP/asc/AuthKey.p8" >> "$GITHUB_ENV"
 
-      # Подпись Developer ID + нотаризация ОБЯЗАТЕЛЬНЫ и для lite: без них macOS не запустит
-      # приложение (Gatekeeper). Переменные — те же, что в build-mac.yml.
-      - name: Build lite .app/.dmg (Developer ID signed + notarized, universal)
+      # Нотаризуется САМ .app — тем же рецептом, что в build-mac.yml (там разобрано подробно): zip через
+      # `ditto --keepParent` → `notarytool submit --wait` → статус ОБЯЗАН быть «Accepted» → `stapler staple`
+      # → `stapler validate`. Ручной запуск (боевой ключ S3): обязательно — нет «Accepted» → шаг падает и
+      # dmg не заливается; осознанный обход — вход require_notarization=false. Пробный push в mac-lite/**
+      # нотаризует «как получится» и пишет причину в лог и в сводку прогона.
+      - name: Notarize .app (zip → notarytool → staple)
         env:
-          CSC_LINK: ${{ secrets.APPLE_CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.APPLE_CSC_KEY_PASSWORD }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: npm run dist:mac:lite
+          HM_NOTARIZE_REQUIRED: ${{ github.event_name == 'workflow_dispatch' && inputs.require_notarization && '1' || '0' }}
+        run: |
+          set -euo pipefail
+          N="$RUNNER_TEMP/hm-notarize"; rm -rf "$N"; mkdir -p "$N"
+          # Сводка журнала Apple: статус и первые замечания (путь файла + текст) — именно по ним
+          # чинится отказ, а не по «Invalid» без подробностей.
+          cat > "$N/summary.py" <<'PY'
+          import json, os, sys
+          p = sys.argv[1]
+          if not (os.path.exists(p) and os.path.getsize(p)):
+              print("  (журнала нотаризации нет)")
+              sys.exit(0)
+          try:
+              d = json.load(open(p, encoding="utf-8"))
+          except Exception as e:
+              print("  (журнал нотаризации не разобрался: %s)" % e)
+              sys.exit(0)
+          print("  журнал Apple: status=%s | %s" % (d.get("status"), d.get("statusSummary")))
+          issues = d.get("issues") or []
+          for i in issues[:25]:
+              print("   - [%s] %s: %s" % (i.get("severity"), i.get("path"), i.get("message")))
+          if len(issues) > 25:
+              print("   ... ещё замечаний: %d" % (len(issues) - 25))
+          PY
+          jget() { python3 -c 'import json,sys
+          try:
+              v = json.load(open(sys.argv[1], encoding="utf-8")).get(sys.argv[2], "")
+          except Exception:
+              v = ""
+          print(v if isinstance(v, str) else "")' "$1" "$2"; }
+          notar_fail() {
+            if [ "${HM_NOTARIZE_REQUIRED:-0}" = "1" ]; then
+              echo "::error::нотаризация .app: $1"
+              echo "Ручной запуск требует нотаризацию. Осознанный обход — перезапуск с require_notarization=false."
+              echo "- Нотаризация .app: **ПРОВАЛ** — $1" >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            echo "::warning::нотаризация .app: $1 — dmg соберётся БЕЗ тикета (нотаризация на этом прогоне не обязательна)."
+            echo "- Нотаризация .app: не выполнена — $1" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          APP="release/mac-universal/Hamidun Setup.app"
+          if [ ! -d "$APP" ]; then
+            APP="$(find release -maxdepth 3 -type d -name 'Hamidun Setup.app' | head -n1)"
+          fi
+          if [ -z "$APP" ] || [ ! -d "$APP" ]; then echo "::error::нет .app от electron-builder"; exit 1; fi
+          echo "app: $APP"
+          if [ ! -s "${APPLE_API_KEY:-}" ] || [ -z "${APPLE_API_KEY_ID:-}" ] || [ -z "${APPLE_API_ISSUER:-}" ]; then
+            notar_fail "нет ключа App Store Connect (секреты APPLE_API_KEY_P8 / APPLE_API_KEY_ID / APPLE_API_ISSUER)"
+          fi
+          codesign --verify --deep --strict --verbose=2 "$APP" || notar_fail "подпись .app не прошла codesign --verify --deep --strict"
+          ZIP="$N/Hamidun-Setup-app.zip"
+          ditto -c -k --keepParent "$APP" "$ZIP"
+          echo "zip для нотаризации: $(du -h "$ZIP" | cut -f1)"
+          RC=0
+          xcrun notarytool submit "$ZIP" --key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" \
+            --wait --timeout 2h --output-format json > "$N/submit.json" 2> "$N/submit.err" || RC=$?
+          ID="$(jget "$N/submit.json" id)"
+          STATUS="$(jget "$N/submit.json" status)"
+          echo "notarytool: код $RC, id ${ID:-—}, статус ${STATUS:-нет ответа}"
+          if [ -s "$N/submit.err" ]; then head -n 20 "$N/submit.err" | sed 's/^/  stderr: /'; fi
+          if [ -n "$ID" ]; then
+            xcrun notarytool log "$ID" --key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" "$N/log.json" >/dev/null 2>&1 \
+              || echo "  (журнал нотаризации получить не удалось)"
+          fi
+          python3 "$N/summary.py" "$N/log.json"
+          [ -n "$STATUS" ] || notar_fail "notarytool не получил вердикта Apple (код $RC) — причина в stderr выше (403 = не принято соглашение в developer.apple.com)"
+          [ "$STATUS" = "Accepted" ] || notar_fail "Apple вернул «$STATUS» (id ${ID:-—}) — причины в журнале выше"
+          xcrun stapler staple "$APP" || notar_fail "stapler staple не прикрепил тикет к .app"
+          xcrun stapler validate "$APP" || notar_fail "stapler validate не подтвердил тикет на .app"
+          # Вердикт Gatekeeper — для журнала (решение уже принято тикетом выше).
+          if spctl --assess --type execute -vv "$APP" > "$N/spctl.txt" 2>&1; then
+            echo "Gatekeeper: .app принят"
+          else
+            echo "::warning::Gatekeeper (spctl) на раннере не принял .app — проверь вывод ниже"
+          fi
+          sed 's/^/  spctl: /' "$N/spctl.txt"
+          echo "HM_APP_NOTARIZED=1" >> "$GITHUB_ENV"
+          echo "- Нотаризация .app: Accepted${ID:+ (id $ID)}, тикет застейплен" >> "$GITHUB_STEP_SUMMARY"
+          echo "OK: .app нотаризован (Accepted) и застейплен."
 
-      # Финальный dmg собираем САМИ (как в build-mac.yml): electron-builder нотаризует и
-      # стейплит ЧИСТЫЙ .app, а рядом с ним на томе едет ЛЁГКИЙ vendor.
+      # Финальный dmg собираем САМИ (как в build-mac.yml): нотаризованный и застейпленный шагом выше
+      # .app, а рядом с ним на томе — ЛЁГКИЙ vendor. Ключ App Store Connect здесь нужен для
+      # нотаризации самого тома (best-effort, в конце шага).
       - name: Assemble final lite dmg (notarized app + LIGHT vendor)
         env:
           APPLE_CSC_LINK: ${{ secrets.APPLE_CSC_LINK }}
@@ -342,8 +518,15 @@ jobs:
           if cfg.get('edition') != 'lite' or cfg.get('offlineEdition') is not False:
               sys.exit('FATAL: собранный .app не lite — npm run dist:mac:lite не применил мутацию config.json.')
           PY
-          echo "=== staple нотаризации на .app ==="
-          xcrun stapler validate "$APP" && echo "STAPLED OK" || echo "WARN: staple не подтверждён (app всё равно нотаризован в БД Apple)"
+          echo "=== тикет нотаризации на .app ==="
+          # Нотаризован шагом выше — тикет обязан быть на месте (падение здесь = .app изменён после staple).
+          # Не нотаризован (пробный прогон или осознанный обход) — громко, но дальше: решение уже принято там.
+          if [ "${HM_APP_NOTARIZED:-0}" = "1" ]; then
+            xcrun stapler validate "$APP"
+            echo "STAPLED OK"
+          else
+            echo "::warning::.app НЕ нотаризован — Gatekeeper у человека напишет «повреждено» (лечится инструкцией на томе)."
+          fi
 
           echo "=== лёгкий vendor для тома ==="
           # Источник истины — vendor-lite от сборщика lite. Он убирается в finally
@@ -421,16 +604,80 @@ jobs:
             *"Developer ID Application"*) echo "OK: dmg подписан Developer ID." ;;
             *) echo "::error::dmg подписан НЕ Developer ID (${AUTH:-подписант не определён})."; exit 1 ;;
           esac
-          if [ -s "${APPLE_API_KEY:-}" ] && [ -n "${APPLE_API_KEY_ID:-}" ]; then
-            echo "=== Попытка нотаризации через notarytool ==="
-            xcrun notarytool submit "$OUT" --key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" --wait \
-              && xcrun stapler staple "$OUT" \
-              || echo "WARN: notarytool вернул ошибку (например, нужно принять обновлённое соглашение в developer.apple.com/account) — DMG подписан сертификатом Developer ID"
+          # Нотаризация лёгкого тома — best-effort. На нём только наш .app (нотаризован и застейплен шагом
+          # выше), uv обеих арх, курс и checksums.json; Apple такой том обычно принимает. Принят — к dmg
+          # прикрепляется тикет (открывается без запроса в сеть). Отклонён — релиз НЕ стопорится (тикет на
+          # .app уже есть), но причина печатается из журнала Apple: прежнее `|| echo WARN` её глотало, и
+          # чинить было нечего, кроме догадок. Полный офлайн-dmg на нотаризацию не отправляется вовсе
+          # (build-mac.yml): там vendor с чужими неподписанными бинарями.
+          echo "=== нотаризация lite-dmg (best-effort) ==="
+          ND="$RUNNER_TEMP/hm-notarize-dmg"; rm -rf "$ND"; mkdir -p "$ND"
+          cat > "$ND/summary.py" <<'PY'
+          import json, os, sys
+          p = sys.argv[1]
+          if not (os.path.exists(p) and os.path.getsize(p)):
+              print("  (журнала нотаризации нет)")
+              sys.exit(0)
+          try:
+              d = json.load(open(p, encoding="utf-8"))
+          except Exception as e:
+              print("  (журнал нотаризации не разобрался: %s)" % e)
+              sys.exit(0)
+          print("  журнал Apple: status=%s | %s" % (d.get("status"), d.get("statusSummary")))
+          issues = d.get("issues") or []
+          for i in issues[:25]:
+              print("   - [%s] %s: %s" % (i.get("severity"), i.get("path"), i.get("message")))
+          if len(issues) > 25:
+              print("   ... ещё замечаний: %d" % (len(issues) - 25))
+          PY
+          djget() { python3 -c 'import json,sys
+          try:
+              v = json.load(open(sys.argv[1], encoding="utf-8")).get(sys.argv[2], "")
+          except Exception:
+              v = ""
+          print(v if isinstance(v, str) else "")' "$1" "$2"; }
+          if [ -s "${APPLE_API_KEY:-}" ] && [ -n "${APPLE_API_KEY_ID:-}" ] && [ -n "${APPLE_API_ISSUER:-}" ]; then
+            DRC=0
+            xcrun notarytool submit "$OUT" --key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" \
+              --wait --timeout 1h --output-format json > "$ND/submit.json" 2> "$ND/submit.err" || DRC=$?
+            DID="$(djget "$ND/submit.json" id)"
+            DST="$(djget "$ND/submit.json" status)"
+            echo "notarytool (lite-dmg): код $DRC, id ${DID:-—}, статус ${DST:-нет вердикта}"
+            if [ -s "$ND/submit.err" ]; then head -n 20 "$ND/submit.err" | sed 's/^/  stderr: /'; fi
+            if [ -n "$DID" ]; then
+              xcrun notarytool log "$DID" --key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" "$ND/log.json" >/dev/null 2>&1 \
+                || echo "  (журнал нотаризации получить не удалось)"
+            fi
+            python3 "$ND/summary.py" "$ND/log.json"
+            if [ "$DST" = "Accepted" ]; then
+              if xcrun stapler staple "$OUT" && xcrun stapler validate "$OUT"; then
+                echo "OK: lite-dmg нотаризован и застейплен."
+                echo "- Нотаризация lite-dmg: Accepted${DID:+ (id $DID)}, тикет застейплен" >> "$GITHUB_STEP_SUMMARY"
+              else
+                echo "::warning::lite-dmg принят Apple, но тикет к тому не прикрепился (stapler) — релиз не стопорится: Gatekeeper сверит нотаризацию тома по сети."
+                echo "- Нотаризация lite-dmg: Accepted, но тикет не застейплен" >> "$GITHUB_STEP_SUMMARY"
+              fi
+            else
+              APPST="НЕ нотаризован"
+              if [ "${HM_APP_NOTARIZED:-0}" = "1" ]; then APPST="нотаризован и застейплен"; fi
+              echo "::warning::lite-dmg без тикета (${DST:-нет вердикта}) — релиз не стопорится, .app внутри: ${APPST}. Причины — в журнале выше."
+              echo "- Нотаризация lite-dmg: не выполнена (${DST:-нет вердикта}) — подробности в логе шага сборки тома" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo "::warning::нет ключа App Store Connect — lite-dmg на нотаризацию не отправлялся."
           fi
           ls -la "$OUT"
           DMGMB=$(du -m "$OUT" | awk '{print $1}')
           echo "итоговый lite-dmg: ${DMGMB} МБ"
           [ "$DMGMB" -lt 600 ] || { echo "FATAL: lite-dmg ${DMGMB} МБ — это не лёгкая редакция (ожидалось ~100-300 МБ)."; exit 1; }
+
+      # Ключ App Store Connect дальше не нужен: заливка ниже ставит и исполняет boto3, читать ключ
+      # ей незачем. always() — чтобы он не пережил и упавшую нотаризацию или сборку тома.
+      - name: Drop notarization API key from the runner
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/asc"
+          echo "APPLE_API_KEY=" >> "$GITHUB_ENV"
 
       # Куда заливать, решает СПОСОБ запуска. Ключ Hamidun-Setup-Mac-Lite.dmg задумывался
       # staging, но на него ссылается лендинг — это боевой ключ. Поэтому прогон из

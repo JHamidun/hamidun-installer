@@ -143,6 +143,27 @@ const NO_BUNDLED_PAYLOAD = {
   // scripts/windows/chatgpt-desktop.ps1 — winget msstore, размер задаёт магазин.
   'chatgpt-desktop': { note: 'размер задаёт магазин приложений · скачивается во время установки',
     why: 'ставится из Microsoft Store / .dmg OpenAI' },
+  // AI DriverPack: харнессы, память и утилиты без собственного архива в vendor/.
+  // Числа в пометках — размер ТОГО, что качается (не след на диске), сверены с релизами:
+  // gh_2.104.0_windows_amd64.zip, ripgrep-15.2.0-x86_64-pc-windows-msvc.zip (~2 МБ),
+  // ffmpeg-9.0.2-essentials_build.zip (114 768 076 байт ≈ 110 МБ, GyanD/codexffmpeg).
+  codex: { note: 'ставится из npm во время установки (~25 МБ)', why: 'ставится через npm (@openai/codex@0.172.0)' },
+  'deepseek-harness': { note: 'вшит в установщик (< 50 КБ)', why: 'лёгкий runtime из ai-driverpack/runtimes' },
+  'kimi-harness': { note: 'офлайн-бандл Kimi Code докачивается с S3 при установке', why: 'remote-бандл vendor/kimi-bundle (размер — из remote-components.json)' },
+  hermes: { note: 'офлайн-бандл Hermes + 62 скилла докачивается с S3 при установке',
+    why: 'remote-бандл vendor/hermes-bundle (размер — из remote-components.json)' },
+  openclaw: { note: 'офлайн-бандл OpenClaw + адаптированные скиллы докачивается с S3 при установке',
+    why: 'remote-бандл vendor/openclaw-bundle (размер — из remote-components.json)' },
+  opencode: { note: 'офлайн-бандл OpenCode CLI докачивается с S3 при установке',
+    why: 'remote-бандл vendor/opencode-bundle (размер — из remote-components.json)' },
+  'ai-memory': { note: 'вшит в установщик (< 100 КБ)', why: 'лёгкий 5-слойный рантайм + классификатор ai-decide из ai-driverpack/runtimes' },
+  // Онлайн-компонент: роутер и хук вшиты (< 100 КБ), а модель ONNX int8 (118 308 126 байт + tokenizer.json
+  // 17 082 913 байт, закреплены SHA-256) и колёса onnxruntime/tokenizers/numpy качаются при установке.
+  'local-decision': { note: 'модель ONNX и рантайм докачиваются при установке (~135 МБ)',
+    why: 'онлайн: модель Xenova/paraphrase-multilingual-MiniLM-L12-v2 с HuggingFace (SHA-256) и колёса PyPI через uv; вшиты только роутер и хук' },
+  gh: { note: 'скачивается во время установки (~14 МБ)', why: 'ставится с GitHub Releases (SHA-256 сверяется) / brew' },
+  ripgrep: { note: 'скачивается во время установки (~2 МБ)', why: 'ставится с GitHub Releases (SHA-256 сверяется) / brew' },
+  ffmpeg: { note: 'скачивается во время установки (~110 МБ)', why: 'Windows: неизменяемый релиз GyanD 9.1 (SHA-256 сверяется); macOS: brew' },
 };
 
 // ---------------------------------------------------------------------------

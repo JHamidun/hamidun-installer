@@ -148,6 +148,80 @@
       "kind": "universal",
       "artifacts": [],
       "why": "Служебная проверка — ничего не устанавливает."
+    },
+    "ai-memory": {
+      "kind": "universal",
+      "artifacts": [],
+      "script": "scripts/macos/ai-memory.sh",
+      "why": "Чистый ESM-скрипт на Node.js (src/ai-driverpack/runtimes/ai-memory-runtime.mjs) без нативных аддонов — одинаково работает на Apple Silicon и Intel."
+    },
+    "local-decision": {
+      "kind": "resolvedAtInstall",
+      "artifacts": [],
+      "script": "scripts/macos/local-decision.sh",
+      "why": "Роутер (claude-decision-router.py) и хук (skill-decision-hook.mjs) — чистый текст, модель ONNX int8 одна на обе арх (закреплена SHA-256); арх-специфичны только колёса onnxruntime/tokenizers/numpy, их uv подбирает на машине пользователя.",
+      "risk": "uv ставит onnxruntime, tokenizers и numpy с PyPI только готовыми колёсами (--only-binary :all:) и берёт самую новую версию с колесом под этот Mac. Если под Intel-Mac колеса onnxruntime нет, окружение не встаёт: скрипт выходит с кодом 1 и понятной строкой, а роутер, если его уже поставили, продолжает работать лексическим поиском BM25 без модели."
+    },
+    "deepseek-harness": {
+      "kind": "universal",
+      "artifacts": [],
+      "script": "scripts/macos/deepseek-harness.sh",
+      "why": "Чистый Node.js CLI-харнесс (deepseek-agent.mjs) без нативных бинарей — полностью архитектурно-нейтрален."
+    },
+    "kimi-harness": {
+      "kind": "universal",
+      "artifacts": [],
+      "script": "scripts/macos/kimi-harness.sh",
+      "why": "Чистый Node.js CLI-харнесс (kimi-agent.mjs) без нативных бинарей — полностью архитектурно-нейтрален."
+    },
+    "hermes": {
+      "kind": "resolvedAtInstall",
+      "artifacts": [],
+      "script": "scripts/macos/hermes.sh",
+      "why": "Офлайн-бандл hermes-bundle (remote S3) содержит Python 3.14.10 и колёса под darwin-arm64 и darwin-x64 (с cryptography==48.0.1 для Intel); скрипт выбирает платформу по $(arch_tag) и проверяет SHA-256.",
+      "risk": "Без офлайн-бандла онлайн-путь тянет архив исходников с GitHub и зависимости через uv; на Intel-Mac используется совместимая ветка колёс без сборки Rust."
+    },
+    "openclaw": {
+      "kind": "resolvedAtInstall",
+      "artifacts": [],
+      "script": "scripts/macos/openclaw.sh",
+      "why": "Офлайн-бандл openclaw-bundle (remote S3) содержит npm-cache.tar сразу под win32-x64, darwin-arm64 и darwin-x64 плюс адаптированные скиллы Hermes; npm выбирает нужные опциональные пакеты под текущую архитектуру.",
+      "risk": "Требует Node.js >=24.16.0 <25 или >=26.1.0; без офлайн-бандла ставит закреплённую версию openclaw@2026.11.12 из реестра npm с проверкой sha512."
+    },
+    "opencode": {
+      "kind": "resolvedAtInstall",
+      "artifacts": [],
+      "script": "scripts/macos/opencode.sh",
+      "why": "Офлайн-бандл opencode-bundle (remote S3) содержит оба официальных архива opencode-darwin-arm64.zip и opencode-darwin-x64.zip с SHA256SUMS; скрипт выбирает архив по $(arch_tag).",
+      "risk": "Без офлайн-бандла скачивает закреплённый релиз anomalyco/opencode@v2.4.3 с GitHub Releases под $(arch_tag) с проверкой SHA-256."
+    },
+    "codex": {
+      "kind": "resolvedAtInstall",
+      "artifacts": [],
+      "script": "scripts/macos/codex.sh",
+      "why": "Устанавливается онлайн через npm (@openai/codex@latest) в пользовательский префикс ~/.local.",
+      "risk": "npm сам выбирает платформенный пакет (@openai/codex-darwin-arm64 или darwin-x64) на машине пользователя; при отсутствии сети скрипт честно завершается кодом 120 (пропуск без поломки прогона)."
+    },
+    "gh": {
+      "kind": "resolvedAtInstall",
+      "artifacts": [],
+      "script": "scripts/macos/gh.sh",
+      "why": "Скачивает официальный релиз GitHub CLI под текущую архитектуру Mac (macOS_arm64 или macOS_amd64) либо ставит через Homebrew.",
+      "risk": "Требуется доступ к github.com при установке; без интернета необязательный компонент честно уходит в exit 120."
+    },
+    "ripgrep": {
+      "kind": "resolvedAtInstall",
+      "artifacts": [],
+      "script": "scripts/macos/ripgrep.sh",
+      "why": "Скачивает официальный архив BurntSushi/ripgrep под aarch64-apple-darwin или x86_64-apple-darwin либо ставит через Homebrew.",
+      "risk": "Требуется доступ к github.com при установке; без интернета необязательный компонент честно уходит в exit 120."
+    },
+    "ffmpeg": {
+      "kind": "resolvedAtInstall",
+      "artifacts": [],
+      "script": "scripts/macos/ffmpeg.sh",
+      "why": "Устанавливается через Homebrew под родную архитектуру этого Mac.",
+      "risk": "Если Homebrew на Mac не установлен, необязательный шаг не компилирует исходники и честно завершается кодом 120 с подсказкой."
     }
   }
 }

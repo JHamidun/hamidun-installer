@@ -123,7 +123,8 @@ if ($local -and (Test-Path $local)) {
         $msi = $null
         try {
             $idx = Invoke-RestMethod "https://nodejs.org/dist/index.json" -UseBasicParsing -TimeoutSec 60
-            $lts = $idx | Where-Object { $_.lts } | Select-Object -First 1
+            $lts = $idx | Where-Object { $_.lts -and $_.version -like 'v24.*' } | Select-Object -First 1
+            if (-not $lts) { $lts = $idx | Where-Object { $_.lts } | Select-Object -First 1 }
             $url = "https://nodejs.org/dist/$($lts.version)/node-$($lts.version)-x64.msi"
             $msi = Join-Path $cache "node-lts.msi"
             Invoke-WebRequest $url -OutFile $msi -UseBasicParsing -TimeoutSec 600

@@ -348,6 +348,7 @@ function Repair-HmPythonPath {
     $changed = $false
     if (Add-HmUserPath $pyDir -Prepend) { $changed = $true }
     if (Add-HmUserPath ([IO.Path]::Combine($pyDir, 'Scripts')) -Prepend -AllowMissing) { $changed = $true }
+    if (Remove-HmStaleVenvPaths) { $changed = $true }
     $after = Find-HmOnPath -Name 'python' -PathText (Get-HmFreshShellPath)
     if ((Get-HmPythonPathPlan -Hit $after -StorePython $storePy) -eq 'fix') {
         Write-Host "  ВНИМАНИЕ: python всё ещё ведёт в Магазин. Выключи заглушку сам: Параметры → Приложения → Дополнительные параметры приложений →"
@@ -355,6 +356,152 @@ function Repair-HmPythonPath {
     }
     Write-Host "  А команда python3 на этой машине ведёт в Магазин (у python.org-сборки нет python3.exe) — набирай python."
     return $changed
+}
+
+# --- мёртвые записи venv в PATH пользователя (L-15) ---------------------------------------------------------------
+# Запись PATH пользователя, ведущая в каталог виртуального окружения (…\venv\Scripts, …\.venv\Scripts, …\hermes-agent\venv),
+# которого на диске больше НЕТ, только мешает поиску команд. Убираем ТОЛЬКО такие записи и только когда отсутствие
+# доказано ответом системы «нет такого пути»: живые окружения (свои, conda, Hermes человека) не трогаем никогда.
+# «Проверить не удалось» — диска нет (флешка или сетевой диск отключены), нет прав, %ПЕРЕМЕННАЯ% не раскрылась, сетевой
+# путь, кавычка с «;» внутри — запись остаётся. Остальные записи (их порядок, %VAR%, пустые куски) не трогаются.
+# Перед правкой прежнее значение PATH сохраняется в <профиль>\.hamidun-setup\user-path.bak: цепочка от профиля проверяется
+# своей Get-HmLinkOnChain до и после создания каталога, файл ложится через Write-HmFileSafe. Копия не легла — PATH не меняем.
+# Чей PATH. HKCU процесса — куст учётной записи ТОКЕНА. Чистим его, только когда целевой профиль ($env:USERPROFILE) — профиль
+# этой же учётной записи: сверка с профилем по токену (Get-HmProfileRoot) и с ProfileImagePath по SID токена (HKLM). Песочница
+# теста (подменённый USERPROFILE, HM_TEST_ROOT) или чужой профиль — пропуск без записи. Что %TEMP% лежит внутри профиля, ни о
+# чём не говорит: так устроена любая машина, и по этому признаку чистка не пропускается.
+# -RegistrySubKey и -ProfileDir — только для тестов: песочный ключ вместо настоящего HKCU\Environment и песочный профиль.
+
+function Test-HmSameDir([string]$A, [string]$B) {
+    if (-not $A -or -not $B) { return $false }
+    try {
+        $x = [IO.Path]::GetFullPath($A).TrimEnd('\')
+        $y = [IO.Path]::GetFullPath($B).TrimEnd('\')
+        return [string]::Equals($x, $y, [StringComparison]::OrdinalIgnoreCase)
+    } catch { return $false }
+}
+
+# Целевой профиль — профиль учётной записи этого токена? Не определить — $false (чистка пропускается).
+function Test-HmTargetProfileIsCurrentUser([string]$ProfileDir) {
+    if (-not $ProfileDir) { return $false }
+    $token = ''
+    try { $token = [string](Get-HmProfileRoot) } catch { $token = '' }
+    if (-not (Test-HmSameDir $ProfileDir $token)) { return $false }
+    $sid = ''
+    try { $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value } catch { $sid = '' }
+    if (-not $sid) { return $true }
+    $k = $null
+    try {
+        $k = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\' + $sid)
+        if (-not $k) { return $true }
+        $img = [string]$k.GetValue('ProfileImagePath', '')
+        if (-not $img) { return $true }
+        return (Test-HmSameDir $ProfileDir $img)
+    } catch { return $true }
+    finally { if ($k) { $k.Close() } }
+}
+
+# Запись — каталог виртуального окружения, которого ГАРАНТИРОВАННО нет? Только локальный путь «диск:\…» на существующем
+# диске и только когда система ответила «нет такого пути». Всё прочее — $false (запись остаётся).
+function Test-HmStaleVenvEntry([string]$Entry) {
+    $e = ([string]$Entry).Trim().Trim('"').Trim()
+    if (-not $e) { return $false }
+    if ($e -notmatch '(?i)[\\/]\.?venv[\\/]Scripts[\\/]?$' -and $e -notmatch '(?i)[\\/]hermes-agent[\\/]venv(?:[\\/][^\\/]*)?[\\/]?$') { return $false }
+    $x = [Environment]::ExpandEnvironmentVariables($e)
+    if ($x.Contains('%')) { return $false }
+    if ($x -notmatch '^[A-Za-z]:[\\/]') { return $false }
+    try {
+        $root = [IO.Path]::GetPathRoot($x)
+        if (-not $root -or -not [IO.Directory]::Exists($root)) { return $false }
+    } catch { return $false }
+    if (Test-Path -LiteralPath $x -ErrorAction SilentlyContinue) { return $false }
+    try { [void][IO.File]::GetAttributes($x); return $false }
+    catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { return $true }
+    catch { return $false }
+}
+
+# Чистая функция, без реестра: что убрать из СЫРОГО значения PATH. Возвращает @{ Changed; NewPath; Removed }.
+function Get-HmStaleVenvPlan {
+    param([AllowEmptyString()][string]$Raw)
+    $res = @{ Changed = $false; NewPath = [string]$Raw; Removed = @() }
+    if (-not $Raw) { return $res }
+    $parts = @($Raw -split ';')
+    # Кавычка с «;» внутри развалилась бы при делении по «;» — тогда PATH не трогаем вовсе.
+    foreach ($p in $parts) {
+        if ((($p.ToCharArray() | Where-Object { $_ -eq [char]'"' }) | Measure-Object).Count % 2 -ne 0) { return $res }
+    }
+    $kept = New-Object System.Collections.Generic.List[string]
+    $removed = New-Object System.Collections.Generic.List[string]
+    foreach ($p in $parts) {
+        if (Test-HmStaleVenvEntry $p) { $removed.Add($p.Trim()) } else { $kept.Add($p) }
+    }
+    if ($removed.Count -eq 0) { return $res }
+    $res.Changed = $true
+    $res.NewPath = ($kept.ToArray() -join ';')
+    $res.Removed = $removed.ToArray()
+    return $res
+}
+
+# Прежний PATH — в <профиль>\.hamidun-setup\user-path.bak, не идя за ссылкой. $true — копия на диске.
+function Save-HmUserPathBackup {
+    param([Parameter(Mandatory = $true)][string]$ProfileDir, [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Raw)
+    try {
+        $prof = [IO.Path]::GetFullPath($ProfileDir).TrimEnd('\')
+        if ($prof -notmatch '^[A-Za-z]:\\[^\\]') { return $false }
+        $dir = $prof + '\.hamidun-setup'
+        $bak = $dir + '\user-path.bak'
+        if ($null -ne (Get-HmLinkOnChain -Path $bak -Root $prof)) { return $false }
+        if (-not [IO.Directory]::Exists($dir)) { [void][IO.Directory]::CreateDirectory($dir) }
+        # Каталог мог стать ссылкой между проверкой и созданием: цепочка ещё раз, Write-HmFileSafe проверит и сам.
+        if ($null -ne (Get-HmLinkOnChain -Path $bak -Root $prof)) { return $false }
+        Write-HmFileSafe -Path $bak -Bytes (ConvertTo-HmBomLineBytes $Raw)
+        return $true
+    } catch { return $false }
+}
+
+function Remove-HmStaleVenvPaths {
+    param([string]$RegistrySubKey = 'Environment', [string]$ProfileDir)
+    if ($env:HM_DRY_RUN -eq '1') {
+        Write-Host "[userpath] dry-run: skipping registry modification"
+        return $false
+    }
+    if (-not $ProfileDir) { $ProfileDir = [string]$env:USERPROFILE }
+    $shown = ([string]$ProfileDir -replace '[\x00-\x1F\x7F-\x9F]', '?')
+    $realKey = [string]::Equals($RegistrySubKey, 'Environment', [StringComparison]::OrdinalIgnoreCase)
+    if ($realKey) {
+        if ($env:HM_TEST_ROOT) {
+            Write-Host "  [userpath] песочница теста (HM_TEST_ROOT): настоящий PATH пользователя не трогаю."
+            return $false
+        }
+        if (-not (Test-HmTargetProfileIsCurrentUser $ProfileDir)) {
+            Write-Host "  [userpath] PATH пользователя не чищу: профиль $shown — не профиль этой учётной записи (песочница или чужой профиль)."
+            return $false
+        }
+    }
+    $key = $null
+    try {
+        $hive = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser, [Microsoft.Win32.RegistryView]::Default)
+        try { $key = $hive.OpenSubKey($RegistrySubKey, $true) } finally { $hive.Close() }
+        if (-not $key) { return $false }
+        $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        if (-not $raw) { return $false }
+        $plan = Get-HmStaleVenvPlan -Raw $raw
+        if (-not $plan.Changed) { return $false }
+        if (-not (Save-HmUserPathBackup -ProfileDir $ProfileDir -Raw $raw)) {
+            Write-Host "  [userpath] Копия PATH в $shown\.hamidun-setup\user-path.bak не легла (ссылка на пути или сбой записи) — PATH не меняю."
+            return $false
+        }
+        $key.SetValue('Path', $plan.NewPath, [Microsoft.Win32.RegistryValueKind]::ExpandString)
+        [void](Send-HmEnvBroadcast)
+        foreach ($d in $plan.Removed) {
+            Write-Host ("  [shield] Убрана из PATH пользователя мёртвая запись venv (каталога нет): " + ([string]$d -replace '[\x00-\x1F\x7F-\x9F]', '?'))
+        }
+        Write-Host "  Прежний PATH сохранён: $shown\.hamidun-setup\user-path.bak"
+        return $true
+    } catch {
+        Write-Host "  [userpath] PATH пользователя не почищен ($($_.Exception.Message))."
+        return $false
+    } finally { if ($key) { $key.Close() } }
 }
 
 # --- «Рабочий стол» и «меню Пуск» — из ПРОФИЛЯ, а не из реестра ---------------------------------

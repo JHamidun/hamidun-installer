@@ -7,7 +7,7 @@
         {
           "id": "git",
           "name": "Git",
-          "version": "1.0.0",
+          "version": "2.56.1.2",
           "desc": "Система контроля версий. Нужна для загрузки конфига.",
           "why": "Система контроля версий: хранит историю проекта и позволяет откатывать изменения. Claude пользуется ей сам — тебе учить её не нужно.",
           "brief": "Обязателен: на нём держатся конфиг и история проектов · бесплатно",
@@ -15,14 +15,15 @@
           "requires": [],
           "needsAdmin": false,
           "sizeBytes": {
-            "win32": 65388144,
+            "win32": 75244576,
             "darwin": 63387151
-          }
+          },
+          "driverCategory": "CORE"
         },
         {
           "id": "node",
           "name": "Node.js LTS",
-          "version": "1.0.0",
+          "version": "24.23.0",
           "desc": "Среда выполнения. Нужна для MCP-серверов и плагинов.",
           "why": "Движок JavaScript. На нём работает сам Claude Code, и он нужен, чтобы собирались веб-приложения, которые ты создашь.",
           "brief": "Обязателен: на нём работает сам Claude Code · бесплатно",
@@ -30,14 +31,15 @@
           "requires": [],
           "needsAdmin": false,
           "sizeBytes": {
-            "win32": 32874496,
+            "win32": 33468416,
             "darwin": 92775015
-          }
+          },
+          "driverCategory": "CORE"
         },
         {
           "id": "vscode",
           "name": "VS Code — редактор (рекомендуется)",
-          "version": "1.0.0",
+          "version": "1.148.0",
           "desc": "Редактор кода Microsoft. Панель Claude — внутри; панель Codex докачивается из интернета.",
           "why": "Лёгкий, не просит лицензию, не блокается по РФ-IP; панель Claude — прямо внутри редактора и ставится офлайн. Панель Codex (ChatGPT) в установщик не вшита — она ставится из магазина расширений, поэтому без интернета её придётся добавить позже вручную. Рекомендуемый редактор для новичка.",
           "brief": "Редактор, в котором живёт панель Claude · бесплатно · снимай, только если работаешь в Cursor",
@@ -46,14 +48,15 @@
           "requires": [],
           "needsAdmin": false,
           "sizeBytes": {
-            "win32": 232347808,
+            "win32": 288557936,
             "darwin": 555685401
-          }
+          },
+          "driverCategory": "CORE"
         },
         {
           "id": "cursor",
           "name": "Cursor — редактор (опционально)",
-          "version": "1.0.0",
+          "version": "3.32.24",
           "desc": "AI-редактор кода (форк VS Code). Опционально.",
           "why": "Если привык к Cursor; VS Code рекомендуется. Оба уживаются на одном ПК. Cursor на старте может попросить оплатить подписку и иногда недоступен из России.",
           "brief": "Второй редактор на выбор · сам бесплатный, его встроенный ИИ-чат — платный · можно снять",
@@ -62,14 +65,15 @@
           "requires": [],
           "needsAdmin": false,
           "sizeBytes": {
-            "win32": 199597544,
+            "win32": 209011632,
             "darwin": 441615875
-          }
+          },
+          "driverCategory": "CORE"
         },
         {
           "id": "claude",
           "name": "Claude Code CLI",
-          "version": "1.0.0",
+          "version": "2.1.333",
           "desc": "Командная строка Claude Code (офлайн-установка через npm).",
           "why": "Сам ИИ-агент — команда claude. Пишешь словами, что нужно, — он создаёт файлы, правит код и запускает команды.",
           "brief": "Сам Claude Code — главное в наборе · программа бесплатная, работать — по подписке Claude Pro (от $20/мес) или ключу API · не снимай",
@@ -80,14 +84,15 @@
           "needsAdmin": false,
           "sizeNote": "это npm-кеш целиком; на диск встанет одна сборка — заметно меньше",
           "sizeBytes": {
-            "win32": 115012677,
+            "win32": 197631907,
             "darwin": 141774806
-          }
+          },
+          "driverCategory": "CORE"
         },
         {
           "id": "extension",
           "name": "Расширение Claude Code",
-          "version": "1.0.0",
+          "version": "2.1.333",
           "desc": "Панель Claude Code внутри VS Code (и Cursor, если стоит).",
           "why": "Кнопка Claude прямо в редакторе: графическая панель вместо терминала. Самый удобный способ для новичка.",
           "brief": "Панель Claude внутри редактора (в Cursor, а в VS Code — если её там ещё нет) · бесплатно · можно снять",
@@ -98,9 +103,10 @@
           ],
           "needsAdmin": false,
           "sizeBytes": {
-            "win32": 89803239,
+            "win32": 197533296,
             "darwin": 97969163
-          }
+          },
+          "driverCategory": "CORE"
         },
         {
           "id": "verify",
@@ -110,9 +116,11 @@
           "hidden": true,
           "default": true,
           "requires": [],
-          "needsAdmin": false
+          "needsAdmin": false,
+          "driverCategory": "CORE"
         }
-      ]
+      ],
+      "driverCategory": "CORE"
     },
     {
       "id": "config",
@@ -121,7 +129,7 @@
         {
           "id": "config",
           "name": "Конфиг Жемала — база (.claude)",
-          "version": "1.0.0",
+          "version": "2026.11.13",
           "desc": "Ставится всегда целиком: CLAUDE.md, правила (роутинг), 50+ агентов, команды, хуки, tools, плагины + базовые скиллы. Тематические скиллы выбираются ниже в наборах.",
           "why": "Готовая настройка от Жемала: правила, агенты, команды и базовые скиллы. Claude сразу работает «как надо», без ручной настройки.",
           "brief": "Правила, агенты и скиллы Жемала · Claude Code уже стоит? Отметь только «Конфиг»: он доложит недостающее и не перезапишет твои файлы · можно снять",
@@ -133,14 +141,15 @@
           ],
           "needsAdmin": false,
           "sizeBytes": {
-            "win32": 257950596,
+            "win32": 325474920,
             "darwin": 233358780
-          }
+          },
+          "driverCategory": "CORE"
         },
         {
           "id": "pydeps",
           "name": "Python-пакеты",
-          "version": "1.0.0",
+          "version": "3.12.10",
           "desc": "Python + библиотеки для python-скриптов конфига (ставятся в пользователя, вшиты в установщик).",
           "why": "Python и библиотеки для продвинутых скиллов: картинки, документы, автоматизация. Ставится заранее, чтобы потом всё работало без интернета.",
           "brief": "Нужны скиллам для документов, картинок и браузера · бесплатно · можно снять",
@@ -154,11 +163,13 @@
             "darwin": "браузер для автоматизации уже внутри"
           },
           "sizeBytes": {
-            "win32": 178745597,
+            "win32": 190021967,
             "darwin": 797395819
-          }
+          },
+          "driverCategory": "CORE"
         }
-      ]
+      ],
+      "driverCategory": "CORE"
     },
     {
       "id": "course",
@@ -167,7 +178,7 @@
         {
           "id": "course",
           "name": "Курс-симулятор «Вайбкодинг с Claude Code»",
-          "version": "1.1.0",
+          "version": "1.2.0",
           "desc": "Интерактивный наставник: открываешь папку в Claude Code — он ведёт тебя за руку по миссиям. 9 ролей + общий уровень 2 (навыки, субагенты, MCP), офлайн. Ставится в выбранную папку + ярлык на рабочем столе.",
           "why": "Интерактивный курс прямо в Claude Code: агент-наставник ведёт от нуля до первого продукта. Ярлык курса появится на рабочем столе.",
           "brief": "Наставник ведёт по миссиям на твоём проекте · бесплатно · можно снять",
@@ -179,7 +190,193 @@
           "sizeBytes": {
             "win32": 341863,
             "darwin": 341863
-          }
+          },
+          "driverCategory": "CORE"
+        }
+      ],
+      "driverCategory": "CORE"
+    },
+    {
+      "id": "ai-harnesses",
+      "title": "AI-харнессы и агенты (AI DriverPack)",
+      "driverCategory": "HARNESS",
+      "components": [
+        {
+          "id": "codex",
+          "name": "OpenAI Codex CLI — харнесс (@openai/codex)",
+          "version": "0.172.0",
+          "desc": "Официальный терминальный агент OpenAI Codex CLI с автоматическим подключением правил AGENTS.md.",
+          "why": "Второй независимый ИИ-агент для кросс-проверки кода, поиска багов и работы по подписке ChatGPT Plus/Pro или API.",
+          "brief": "Терминальный агент OpenAI (@openai/codex) · программа бесплатная, вход через аккаунт OpenAI · можно снять",
+          "default": false,
+          "optional": true,
+          "online": true,
+          "requires": [
+            "node"
+          ],
+          "needsAdmin": false,
+          "driverCategory": "HARNESS",
+          "platforms": [
+            "win32",
+            "darwin"
+          ],
+          "sizeNote": "ставится из npm во время установки (~25 МБ)"
+        },
+        {
+          "id": "deepseek-harness",
+          "name": "DeepSeek Coding Harness (deepseek-code)",
+          "version": "1.0.0",
+          "desc": "Готовый CLI-харнесс deepseek-code для API DeepSeek: модель deepseek-flash с переключателем размышлений (--think / --fast), ответ и ход рассуждений идут потоком, принимает файлы (-f) и диффы из конвейера. Со старыми прокси сам откатывается на deepseek-chat / deepseek-reasoner.",
+          "why": "Даёт команду deepseek-code в терминале для быстрой работы через API DeepSeek без VPN и сложных настроек.",
+          "brief": "CLI-харнесс DeepSeek (команда deepseek-code, модель deepseek-flash) · свой API-ключ DeepSeek · можно снять",
+          "default": false,
+          "optional": true,
+          "requires": [
+            "node"
+          ],
+          "needsAdmin": false,
+          "driverCategory": "HARNESS",
+          "platforms": [
+            "win32",
+            "darwin"
+          ],
+          "sizeNote": "вшит в установщик (< 50 КБ)"
+        },
+        {
+          "id": "kimi-harness",
+          "name": "Kimi Code",
+          "version": "2.8.1",
+          "desc": "Команда kimi запускает Kimi Code 2.8.1. Для kimi-code с моделью kimi-k3.1-pro нужен ключ Moonshot.",
+          "why": "Разбирает файлы и изменения в проекте.",
+          "brief": "Работа с кодом через Kimi",
+          "default": false,
+          "optional": true,
+          "requires": [
+            "node"
+          ],
+          "needsAdmin": false,
+          "driverCategory": "HARNESS",
+          "platforms": [
+            "win32",
+            "darwin"
+          ],
+          "sizeNote": "вшит в установщик (< 50 КБ)",
+          "remote": true,
+          "remoteId": "kimi-harness"
+        },
+        {
+          "id": "hermes",
+          "name": "Hermes Agent",
+          "version": "0.23.5",
+          "desc": "Hermes 0.23.5 работает отдельно от Nomad на Python 3.14 через uv. Навыки уровней A и B входят в комплект.",
+          "why": "Автоматизирует задачи в отдельном профиле Hermes.",
+          "brief": "Автономный агент с готовыми навыками",
+          "default": false,
+          "optional": true,
+          "requires": [
+            "uv"
+          ],
+          "needsAdmin": false,
+          "driverCategory": "HARNESS",
+          "platforms": [
+            "win32",
+            "darwin"
+          ],
+          "sizeNote": "В комплекте или быстрой загрузкой с S3",
+          "remote": true,
+          "remoteId": "hermes"
+        },
+        {
+          "id": "openclaw",
+          "default": false,
+          "optional": true,
+          "requires": [
+            "node"
+          ],
+          "needsAdmin": false,
+          "driverCategory": "HARNESS",
+          "platforms": [
+            "win32",
+            "darwin"
+          ],
+          "version": "2026.11.12",
+          "name": "OpenClaw",
+          "desc": "Локальный шлюз OpenClaw на Node.js с адаптированными навыками Hermes.",
+          "brief": "Локальный шлюз с навыками Hermes",
+          "why": "Позволяет запускать навыки на своём компьютере.",
+          "remote": true,
+          "remoteId": "openclaw",
+          "sizeNote": "офлайн-бандл OpenClaw + адаптированные скиллы докачивается с S3 при установке"
+        },
+        {
+          "id": "opencode",
+          "default": false,
+          "optional": true,
+          "requires": [],
+          "needsAdmin": false,
+          "driverCategory": "HARNESS",
+          "platforms": [
+            "win32",
+            "darwin"
+          ],
+          "version": "2.4.3",
+          "name": "OpenCode",
+          "desc": "Агент для работы с кодом в терминале. Устанавливается одним исполняемым файлом.",
+          "brief": "ИИ-помощник в терминале",
+          "why": "Помогает читать и менять код проекта.",
+          "remote": true,
+          "remoteId": "opencode",
+          "sizeNote": "офлайн-бандл OpenCode CLI докачивается с S3 при установке"
+        }
+      ]
+    },
+    {
+      "id": "ai-memory-group",
+      "title": "Память ИИ и локальная Decision-модель",
+      "driverCategory": "MEMORY",
+      "components": [
+        {
+          "id": "ai-memory",
+          "name": "5-слойная память ИИ + System One (ai-decide)",
+          "version": "1.0.0",
+          "desc": "5-слойная локальная память (~/.ai-memory: индекс MEMORY.md, заметки с TF-IDF-поиском, граф связей, траектории отладки, журнал сессий) + быстрый классификатор решений ai-decide (офлайн, осторожный: без сигнала отвечает «нет») и MCP-сервер для Claude Code.",
+          "why": "Чтобы ИИ-агенты помнили твои проекты, решения и отброшенные гипотезы между сессиями, а локальная модель мгновенно классифицировала задачи и ошибки офлайн без затрат токенов.",
+          "brief": "5-слойная память + локальная Decision-модель (ai-decide + MCP) · офлайн и бесплатно · не затирает твои заметки",
+          "default": false,
+          "optional": true,
+          "requires": [
+            "node"
+          ],
+          "needsAdmin": false,
+          "driverCategory": "MEMORY",
+          "platforms": [
+            "win32",
+            "darwin"
+          ],
+          "sizeNote": "вшит в установщик (< 100 КБ)"
+        },
+        {
+          "id": "local-decision",
+          "name": "Локальная Decision-модель ONNX (.claude роутер)",
+          "version": "1.0.0",
+          "desc": "Встраивается прямо в ~/.claude: локальная мультиязычная ONNX-модель 384d (paraphrase-multilingual-MiniLM-L12-v2, int8, CPU) к каждому запросу в Claude Code сама подбирает подходящие скиллы из 330+ и заметки памяти — без затрат токенов и ключей API. Хук UserPromptSubmit кладёт подсказку в контекст; пока модели нет, работает лексический поиск BM25.",
+          "why": "Чтобы Claude Code сразу брал нужный скилл и вспоминал твои прошлые решения, а не перебирал 330 навыков вслепую. Модель (~135 МБ) и Python-библиотеки докачиваются онлайн при установке с проверкой SHA-256, дальше всё работает офлайн и бесплатно.",
+          "brief": "Авто-выбор скиллов и памяти в Claude Code (локальная ONNX 384d) · бесплатно, работает офлайн после докачки · можно снять",
+          "default": false,
+          "optional": true,
+          "online": true,
+          "requires": [
+            "config",
+            "node",
+            "uv"
+          ],
+          "needsAdmin": false,
+          "driverCategory": "MEMORY",
+          "platforms": [
+            "win32",
+            "darwin"
+          ],
+          "sizeNote": "модель ONNX и рантайм докачиваются при установке (~135 МБ)"
         }
       ]
     },
@@ -190,7 +387,7 @@
         {
           "id": "nomad",
           "name": "Nomad — приватный AI-агент (закрытая бета)",
-          "version": "1.0.0",
+          "version": "0.21.7",
           "desc": "Закрытая бета — только для участников теста; по умолчанию не ставится. Приватный автономный AI-агент: доступ к любой нейросети по своему API-ключу, работа без VPN, локальный веб-дашборд. Команды `nmd`/`nomad-agent`. Ставится через uv (Python 3.12) из вшитого исходника + брендинг; докачивает Python и библиотеки из интернета (~300 МБ) — нужен доступ к сети.",
           "why": "Nomad сейчас в закрытом бета-тесте: доступ к облаку Nomad есть только у участников теста. Галочка по умолчанию снята — ставь, только если тебя пригласили в тест.",
           "brief": "Закрытая бета — только для приглашённых в тест · не звали — не ставь",
@@ -200,20 +397,22 @@
           "needsAdmin": false,
           "sizeNote": "+ Python и библиотеки докачиваются из интернета (нужен доступ к сети)",
           "sizeBytes": {
-            "win32": 235241282,
+            "win32": 241380479,
             "darwin": 173468667
-          }
+          },
+          "driverCategory": "HARNESS"
         }
-      ]
+      ],
+      "driverCategory": "HARNESS"
     },
     {
       "id": "dev-tools",
-      "title": "Инструменты разработчика",
+      "title": "Утилиты разработчика и ИИ",
       "components": [
         {
           "id": "uv",
           "name": "uv — быстрый менеджер Python",
-          "version": "1.0.0",
+          "version": "0.13.10",
           "desc": "Сверхбыстрый установщик Python-пакетов и версий (от Astral). Вшит в установщик — ставится офлайн, интернет не нужен.",
           "why": "uv в разы быстрее pip и сам ставит нужную версию Python. Нужен продвинутым скиллам (ace-step, huggingface) и современным Python-проектам. Вшит в установщик и ставится офлайн с проверкой SHA-256 — даже если интернет глюканёт, установка не пострадает.",
           "brief": "Для продвинутых Python-проектов · бесплатно · новичку не нужен",
@@ -227,11 +426,72 @@
             "darwin"
           ],
           "sizeBytes": {
-            "win32": 32148576,
+            "win32": 33109600,
             "darwin": 20848713
-          }
+          },
+          "driverCategory": "UTILITY"
+        },
+        {
+          "id": "gh",
+          "name": "GitHub CLI (gh) — репозитории и PR",
+          "version": "2.106.0",
+          "desc": "Официальная командная строка GitHub: авторизация, пулл-реквесты, релизы и экшены прямо из ИИ-агента.",
+          "why": "Позволяет Claude Code, Codex и другим харнессам создавать репозитории, открывать PR и проверять CI одной командой.",
+          "brief": "Командная строка GitHub (gh) для агентов · бесплатно · можно снять",
+          "default": false,
+          "optional": true,
+          "online": true,
+          "requires": [
+            "git"
+          ],
+          "needsAdmin": false,
+          "driverCategory": "UTILITY",
+          "platforms": [
+            "win32",
+            "darwin"
+          ],
+          "sizeNote": "скачивается во время установки (~14 МБ)"
+        },
+        {
+          "id": "ripgrep",
+          "name": "ripgrep (rg) — сверхбыстрый поиск по коду",
+          "version": "16.0.0",
+          "desc": "Мгновенный полнотекстовый поиск по большим репозиториям и базе заметок памяти.",
+          "why": "Все современные ИИ-харнессы используют ripgrep (rg) для навигации по коду за миллисекунды.",
+          "brief": "Ускоряет поиск агентов по проектам и памяти · бесплатно · можно снять",
+          "default": false,
+          "optional": true,
+          "online": true,
+          "requires": [],
+          "needsAdmin": false,
+          "driverCategory": "UTILITY",
+          "platforms": [
+            "win32",
+            "darwin"
+          ],
+          "sizeNote": "скачивается во время установки (~2 МБ)"
+        },
+        {
+          "id": "ffmpeg",
+          "name": "FFmpeg — обработка видео и аудио",
+          "version": "9.1",
+          "desc": "Конвейер рендера, склейки, озвучки и субтитров для медиа-скиллов и видеофабрики. Windows — сборка FFmpeg 9.0.2 essentials (gyan.dev) с проверкой SHA-256; macOS — через Homebrew.",
+          "why": "Нужен навыкам видеомонтажа, озвучки, транскрибации и сборки роликов (Remotion, ElevenLabs, Whisper).",
+          "brief": "Для навыков видео, аудио и субтитров · бесплатно · можно снять",
+          "default": false,
+          "optional": true,
+          "online": true,
+          "requires": [],
+          "needsAdmin": false,
+          "driverCategory": "UTILITY",
+          "platforms": [
+            "win32",
+            "darwin"
+          ],
+          "sizeNote": "скачивается во время установки (~110 МБ)"
         }
-      ]
+      ],
+      "driverCategory": "UTILITY"
     },
     {
       "id": "vpn",
@@ -253,9 +513,11 @@
           "needsConfig": "bridge.enrollEndpoint",
           "hideWhileUnconfigured": true,
           "needsConfigNote": "Сервер доступа в этой сборке не прописан: мост установится и будет ждать — сам он не включится, и выдать доступ через бота в этой сборке тоже нечем. Заработает он только если ты впишешь свой сервер руками в файл настроек моста: на Windows %LOCALAPPDATA%\\HamidunBridge\\config.json, на macOS ~/Library/Application Support/HamidunBridge/config.json. Не собираешься этого делать — сними галочку, компонент просит права администратора.",
-          "sizeNote": "ставится из уже вшитых Python-пакетов"
+          "sizeNote": "ставится из уже вшитых Python-пакетов",
+          "driverCategory": "EXTRAS"
         }
-      ]
+      ],
+      "driverCategory": "EXTRAS"
     },
     {
       "id": "mascot-group",
@@ -264,7 +526,7 @@
         {
           "id": "mascot",
           "name": "Скрепка Claude (маскот)",
-          "version": "0.9.0",
+          "version": "0.9.1",
           "desc": "Живая 3D-скрепка на рабочем столе: показывает, что делает Claude, и даёт кнопки Разрешить/Отклонить прямо на экране.",
           "why": "Скрепка сидит поверх окон и оживает, когда Claude работает. Запрос разрешения — жмёшь кнопку прямо на скрепке, не ища нужную вкладку. Ctrl+Shift+D — все твои сессии. Работает на Windows и macOS.",
           "brief": "Скрепка на рабочем столе: показывает, что делает Claude · бесплатно · можно снять",
@@ -277,9 +539,17 @@
           "sizeBytes": {
             "win32": 292225024,
             "darwin": 212146900
-          }
+          },
+          "driverCategory": "EXTRAS",
+          "remote": true,
+          "remoteId": "mascot",
+          "platforms": [
+            "win32",
+            "darwin"
+          ]
         }
-      ]
+      ],
+      "driverCategory": "EXTRAS"
     },
     {
       "id": "desktop-apps",
@@ -301,7 +571,8 @@
             "win32",
             "darwin"
           ],
-          "sizeNote": "скачивается во время установки"
+          "sizeNote": "скачивается во время установки",
+          "driverCategory": "EXTRAS"
         },
         {
           "id": "chatgpt-desktop",
@@ -319,12 +590,13 @@
             "win32",
             "darwin"
           ],
-          "sizeNote": "размер задаёт магазин приложений · скачивается во время установки"
+          "sizeNote": "размер задаёт магазин приложений · скачивается во время установки",
+          "driverCategory": "EXTRAS"
         },
         {
           "id": "handy",
           "name": "Handy — голосовой ввод (опционально)",
-          "version": "0.9.4",
+          "version": "0.10.2",
           "desc": "Диктовка вместо печати: зажал Ctrl+Alt+Space, продиктовал — текст вставился в любое поле. Работает локально, без облака. После установки нужно один раз выбрать модель распознавания (рекомендуем Parakeet TDT 0.6B v3, ~705 МБ) — она качается отдельно.",
           "why": "Claude Code — это разговор с ИИ словами, а печатать длинные запросы утомительно. Handy позволяет их надиктовывать в любом окне, включая терминал. Бесплатный, открытый (MIT), распознавание идёт на твоём компьютере — записи никуда не уходят. Ставится в профиль пользователя, без прав администратора.",
           "brief": "Диктовка голосом вместо печати · бесплатно, распознаёт без интернета · можно снять",
@@ -350,11 +622,13 @@
             }
           ],
           "sizeBytes": {
-            "win32": 20946752,
+            "win32": 17444456,
             "darwin": 21423161
-          }
+          },
+          "driverCategory": "EXTRAS"
         }
-      ]
+      ],
+      "driverCategory": "EXTRAS"
     }
   ]
 }

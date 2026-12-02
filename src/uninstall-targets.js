@@ -33,8 +33,9 @@
 //  uv.exe; инвентарь uv-тула удаляется напрямую file/dirtree-целями)
 //
 // preserve[] — пути, которые деинсталляция ОБЯЗАНА пережить (пользовательское
-// состояние: прогресс курса, SSH-конфиг моста, конфиг hermes). Guard добавляет их
-// в protected-набор; сами цели структурно их не задевают (siblings).
+// состояние: прогресс курса, SSH-конфиг моста, заметки и граф ~/.ai-memory, API-ключи
+// харнессов в config.json, ключи и память Hermes). Guard добавляет их в protected-набор;
+// сами цели структурно их не задевают (siblings).
 
 const path = require('path');
 
@@ -75,6 +76,46 @@ function winRoamingAppData(home) { return path.win32.join(home, 'AppData', 'Roam
 // Экранирование строки для POSIX ERE: `pkill -f` принимает расширенное регулярное выражение, а
 // путь к бандлу — это `.`, пробелы, а у людей с необычным именем учётки и `+`, `(`, `[`.
 function escapeEre(s) { return String(s).replace(/[\\^$.|?*+()[\]{}]/g, '\\$&'); }
+
+// AI DriverPack: маркер «этот бинарь положил установщик» для общих имён в ~/.local/bin (gh, rg,
+// ffmpeg). Скрипты gh/ripgrep/ffmpeg пишут ~/.ai-driverpack/owned/<id> ТОЛЬКО когда сами
+// скопировали бинарь в ~/.local/bin (Homebrew/winget/чужая копия маркера не получают). «Удалить
+// всё» исполняет планы без квитанций — без этого гейта он снёс бы gh.exe/rg.exe/ffmpeg.exe,
+// которые человек положил туда сам.
+// An old install may have left a shim after its runtime was removed.
+function readShim(file, ctx) {
+  const fs = require('fs');
+  if (!require('./uninstall-exec').checkTarget(file, ctx).ok) return '';
+  try {
+    const st = fs.lstatSync(file);
+    return st.isFile() && st.size <= 8192 ? fs.readFileSync(file, 'utf8') : '';
+  } catch (error) { return error.code === 'ENOENT' ? null : ''; }
+}
+
+function driverpackOwnedMarker(P, home, id) { return P.join(home, '.ai-driverpack', 'owned', id); }
+
+// Store id of the local-decision router for (CLAUDE_HOME, AI_MEMORY_HOME): the same recipe as the router's store_id()
+// and the hook's storeId() — normalised absolute paths, case-folded on Windows, 16 hex digits of SHA-256.
+function localDecisionStoreId(P, isWin, claudeHome, memoryHome) {
+  const norm = (p) => { const r = P.normalize(String(p)).replace(/[\\/]+$/, ''); return isWin ? r.toLowerCase() : r; };
+  return require('crypto').createHash('sha256')
+    .update('local-decision-store/v1\u0000' + norm(claudeHome) + '\u0000' + norm(memoryHome), 'utf8').digest('hex').slice(0, 16);
+}
+
+// План для утилиты из ~/.local/bin: бинари — только при маркере владения, затем сам маркер,
+// пустые каталоги и (Windows) запись PATH, если ~/.local/bin исчез целиком.
+function localBinToolPlan(P, home, isWin, id, names, targets, legacyIds = []) {
+  const binDir = P.join(home, '.local', 'bin');
+  const markers = [id, ...legacyIds].map(name => driverpackOwnedMarker(P, home, name));
+  for (const n of names) {
+    targets.push({ type: 'file', path: P.join(binDir, n), onlyIfOwnerMarker: markers });
+  }
+  for (const marker of markers) targets.push({ type: 'file', path: marker });
+  targets.push({ type: 'emptydir', path: P.dirname(markers[0]) });
+  targets.push({ type: 'emptydir', path: P.join(home, '.ai-driverpack') });
+  targets.push({ type: 'emptydir', path: binDir });
+  if (isWin) targets.push({ type: 'pathentry', dir: binDir, onlyIfDirGone: true });
+}
 
 // Целевая папка курса: значение из ВШИТОГО config.json (course.targetDirDefault),
 // НЕ из renderer-env. Зеркало логики course.ps1/course.sh (expand %USERPROFILE%,
@@ -281,6 +322,201 @@ function uninstallTargets(id, ctx) {
       break;
     }
 
+    // ---- AI DriverPack ---------------------------------------------------------------
+    // Все цели — точные файлы, положенные scripts/{windows,macos}/<id>.{ps1,sh}. Пользовательские
+    // данные (заметки памяти, API-ключи в config.json, состояние Hermes) — в preserve.
+
+    case 'ai-memory': {
+      const memHome = P.join(home, '.ai-memory');
+      const binDir = P.join(home, '.local', 'bin');
+      const runtime = P.join(memHome, 'ai-memory-runtime.mjs');
+      for (const name of isWin ? ['ai-memory', 'ai-memory.cmd'] : ['ai-memory']) {
+        const file = P.join(binDir, name);
+        const shim = readShim(file, ctx);
+        if (shim === null) targets.push({ type: 'file', path: file, onlyIfOwnerMarker: [runtime] });
+        else if (/\.ai-memory[\\/]ai-memory-runtime\.mjs/.test(shim)) targets.push({ type: 'file', path: file });
+      }
+      targets.push({ type: 'file', path: runtime });
+      // Совместимый вход bin/ai-decide.mjs (одна строка import рантайма) — его тоже кладёт установщик.
+      targets.push({ type: 'file', path: P.join(memHome, 'bin', 'ai-decide.mjs') });
+      targets.push({ type: 'emptydir', path: P.join(memHome, 'bin') });
+      targets.push({ type: 'file', path: P.join(memHome, 'mcp-config.json') });
+      targets.push({ type: 'file', path: P.join(memHome, 'tfidf-index.json'), why: 'кэш поиска (пересобирается из заметок)' });
+      targets.push({ type: 'file', path: P.join(binDir, 'ai-decide') });
+      if (isWin) targets.push({ type: 'file', path: P.join(binDir, 'ai-decide.cmd') });
+      targets.push({ type: 'emptydir', path: binDir });
+      if (isWin) targets.push({ type: 'pathentry', dir: binDir, onlyIfDirGone: true });
+      preserve.push(
+        P.join(memHome, 'notes'),
+        P.join(memHome, 'MEMORY.md'),
+        P.join(memHome, 'graph.json'),
+        P.join(memHome, 'trajectories.jsonl'),
+        P.join(memHome, 'sessions.jsonl')
+      );
+      notes.push('Твоя память НЕ удаляется: заметки (notes), MEMORY.md, граф, траектории и журнал сессий в ~/.ai-memory остаются.');
+      notes.push('Запись «ai-memory» в ~/.claude.json не трогаю — после удаления убери её из mcpServers, чтобы Claude Code не искал сервер.');
+      break;
+    }
+
+    case 'local-decision': {
+      // Первым снимается разрешение ~/.ai-driverpack/local-decision.json: без него хук молчит, а тёплый
+      // сервер роутера сам завершается за доли секунды и отпускает decision-venv. Файлы внутри ~/.claude —
+      // bestEffort: uninstall-exec защищает весь ~/.claude от удаления (protectedRoots), и сейчас они честно
+      // остаются с пометкой «оставлен», не превращая «Удалить» и «Удалить всё» в вечный провал.
+      const ad = P.join(home, '.ai-driverpack');
+      const ch = P.join(home, '.claude');
+      const mg = P.join(ch, 'memory-graph');
+      const owned = driverpackOwnedMarker(P, home, 'local-decision');
+      targets.push({ type: 'file', path: P.join(ad, 'local-decision.json'), why: 'разрешение компонента: без него хук молчит' });
+      targets.push({ type: 'file', bestEffort: true, path: P.join(ch, 'hooks', 'skill-decision-hook.mjs') });
+      targets.push({ type: 'file', bestEffort: true, path: P.join(ch, 'scripts', 'skill_decision_router.py') });
+      // Shared caches of the first release (directly in memory-graph) — still cleaned up after an upgrade.
+      for (const f of ['skills_router_vectors.npz', 'skills_router_meta.json', 'skills_router_server.json']) {
+        targets.push({ type: 'file', bestEffort: true, path: P.join(mg, f) });
+      }
+      // Private IPC of the warm server (memory-graph/ipc, owner-only): state with the token and the start marker of
+      // the default store. Only files — never a tree or an «emptydir» inside the protected ~/.claude; the server
+      // itself deletes its state when the permit above disappears.
+      const ldSid = localDecisionStoreId(P, isWin, ch, P.join(home, '.ai-memory'));
+      for (const f of ['server_' + ldSid + '.json', 'server_' + ldSid + '.json.starting']) {
+        targets.push({ type: 'file', bestEffort: true, path: P.join(mg, 'ipc', f), why: 'состояние тёплого сервера роутера (токен)' });
+      }
+      // Router caches of the default store in the private memory-graph/cache (note text, paths, vectors): files only.
+      for (const f of ['skills_router_vectors_' + ldSid + '.npz', 'skills_router_meta_' + ldSid + '.json',
+        'notes_vectors_' + ldSid + '.npz', 'notes_vectors_' + ldSid + '.json']) {
+        targets.push({ type: 'file', bestEffort: true, path: P.join(mg, 'cache', f), why: 'кэш роутера (тексты и пути заметок, векторы)' });
+      }
+      // Модель — только если её положил сам установщик (маркер владения): иначе это модель человека,
+      // и её же читает поиск памяти memory_vec.py из конфига.
+      let ownsModel = false;
+      try { ownsModel = require('fs').lstatSync(owned).isFile(); } catch (e) { ownsModel = false; }
+      if (ownsModel) {
+        for (const f of ['model_quantized.onnx', 'tokenizer.json', 'config.json', 'tokenizer_config.json', 'special_tokens_map.json']) {
+          targets.push({ type: 'file', bestEffort: true, path: P.join(mg, 'onnx', f), why: 'модель ONNX, скачанная установщиком' });
+        }
+      }
+      targets.push({ type: 'file', path: owned });
+      targets.push({ type: 'emptydir', path: P.dirname(owned) });
+      targets.push({ type: 'file', path: P.join(ad, 'decision-python.txt') });
+      targets.push({ type: 'dirtree', path: P.join(ad, 'decision-venv'), why: 'окружение Python роутера (onnxruntime, tokenizers, numpy)' });
+      targets.push({ type: 'emptydir', path: ad });
+      preserve.push(
+        P.join(ch, 'projects'),
+        P.join(home, '.ai-memory'),
+        P.join(ch, 'settings.json'),
+        P.join(mg, 'notes_vectors.npz'),
+        P.join(mg, 'notes_vectors.json')
+      );
+      notes.push('Твоя память и настройки НЕ удаляются: ~/.claude/projects, ~/.ai-memory, ~/.claude/settings.json и индекс заметок notes_vectors остаются.');
+      notes.push('Каталог ~/.claude защищён от удаления: роутер, хук и кэши ' + (ownsModel ? 'и скачанная модель ' : '') +
+        'остаются на месте, но компонент выключен — хук молчит. Убрать вручную: ~/.claude/scripts/skill_decision_router.py, ~/.claude/hooks/skill-decision-hook.mjs, ~/.claude/memory-graph/cache и ~/.claude/memory-graph/skills_router_*.');
+      if (!ownsModel) notes.push('Модель ONNX в ~/.claude/memory-graph/onnx не трогаю: её положил не установщик, ею пользуется поиск памяти memory_vec.py.');
+      notes.push('Запись UserPromptSubmit со skill-decision-hook.mjs в ~/.claude/settings.json не трогаю — после удаления убери её вручную, иначе Claude Code напишет, что файла хука нет.');
+      break;
+    }
+
+    case 'deepseek-harness':
+    case 'kimi-harness': {
+      const isDs = id === 'deepseek-harness';
+      if (!isDs) {
+        localBinToolPlan(P, home, isWin, 'kimi', [isWin ? 'kimi.exe' : 'kimi'], targets, ['kimi-harness']);
+      }
+      const sub = isDs ? 'deepseek' : 'kimi';
+      const runtime = isDs ? 'deepseek-agent.mjs' : 'kimi-agent.mjs';
+      const cmd = isDs ? 'deepseek-code' : 'kimi-code';
+      const dir = P.join(home, '.ai-driverpack', sub);
+      const binDir = P.join(home, '.local', 'bin');
+      targets.push({ type: 'file', path: P.join(dir, runtime) });
+      targets.push({ type: 'file', path: P.join(binDir, cmd) });
+      if (isWin) targets.push({ type: 'file', path: P.join(binDir, cmd + '.cmd') });
+      // config.json (API-ключ) сохраняется → каталог не пуст → остаётся.
+      targets.push({ type: 'emptydir', path: dir });
+      targets.push({ type: 'emptydir', path: P.join(home, '.ai-driverpack') });
+      targets.push({ type: 'emptydir', path: binDir });
+      if (isWin) targets.push({ type: 'pathentry', dir: binDir, onlyIfDirGone: true });
+      preserve.push(P.join(dir, 'config.json'));
+      notes.push('config.json с твоим API-ключом ' + (isDs ? 'DeepSeek' : 'Moonshot') + ' (~/.ai-driverpack/' + sub + ') НЕ удаляется.');
+      break;
+    }
+
+    case 'opencode': {
+      localBinToolPlan(P, home, isWin, id, [isWin ? 'opencode.exe' : 'opencode'], targets);
+      preserve.push(P.join(home, '.config', 'opencode'));
+      break;
+    }
+    case 'openclaw': {
+      const state = P.join(home, '.openclaw');
+      // Existing CLI installations can receive skills on a skipped install. Only a
+      // successful CLI install creates a receipt; its contents never supply paths.
+      if (ctx.openclawInstalledBySetup) {
+        const prefix = isWin ? P.join(winRoamingAppData(home), 'npm') : P.join(home, '.local');
+        const pkg = isWin ? P.join(prefix, 'node_modules', id) : P.join(prefix, 'lib', 'node_modules', id);
+        if (isWin) {
+          for (const shim of ['openclaw', 'openclaw.cmd', 'openclaw.ps1']) {
+            targets.push({ type: 'file', path: P.join(prefix, shim) });
+          }
+        } else {
+          targets.push({ type: 'file', path: P.join(prefix, 'bin', id), npmLinkPackage: pkg });
+        }
+        targets.push({ type: 'dirtree', path: pkg, onlyIfContains: 'package.json' });
+      }
+      targets.push({ type: 'file', path: driverpackOwnedMarker(P, home, 'openclaw-skills') });
+      targets.push({ type: 'emptydir', path: state });
+      if (isWin) targets.push({ type: 'emptydir', path: P.join(home, '.ai-driverpack', 'openclaw') });
+      preserve.push(P.join(state, 'openclaw.json'), P.join(state, 'skills'));
+      notes.push('Настройки шлюза и навыки в ~/.openclaw сохраняются.');
+      break;
+    }
+    case 'hermes': {
+      const hp = P.join(home, '.ai-driverpack', 'hermes');
+      const binDir = P.join(home, '.local', 'bin');
+      targets.push({ type: 'file', path: P.join(binDir, 'hermes-harness') });
+      if (isWin) targets.push({ type: 'file', path: P.join(binDir, 'hermes-harness.cmd') });
+      for (const name of isWin ? ['hermes', 'hermes.cmd'] : ['hermes']) {
+        const file = P.join(binDir, name);
+        // The installer may have left a pre-existing standalone Hermes command in place.
+        if ((readShim(file, ctx) || '').includes('hm-managed: hermes')) targets.push({ type: 'file', path: file });
+      }
+      targets.push({ type: 'dirtree', path: P.join(hp, 'hermes-agent'), onlyIfContains: 'install-stamp.json' });
+      // Both installers reserve this runtime directory under the managed Hermes root.
+      if (ctx.hermesInstalledBySetup) targets.push({ type: 'dirtree', path: P.join(hp, 'python') });
+      targets.push({ type: 'dirtree', path: P.join(hp, 'venv'), why: 'изолированный venv hermes-agent' });
+      targets.push({ type: 'file', path: P.join(hp, 'config.yaml') });
+      targets.push({ type: 'emptydir', path: hp });
+      targets.push({ type: 'emptydir', path: P.join(home, '.ai-driverpack') });
+      // Состояние самого Hermes (HERMES_HOME = ~/.ai-driverpack/hermes): ключи, память, сессии, навыки.
+      preserve.push(
+        P.join(hp, '.env'),
+        P.join(hp, 'memories'),
+        P.join(hp, 'sessions'),
+        P.join(hp, 'skills')
+      );
+      notes.push('Хостовый Hermes (%LOCALAPPDATA%\\hermes, ~/.hermes) установщик не ставил и не трогает.');
+      notes.push('Ключи (.env), память, сессии и навыки Hermes в ~/.ai-driverpack/hermes НЕ удаляются.');
+      break;
+    }
+
+    case 'gh': {
+      localBinToolPlan(P, home, isWin, 'gh', [isWin ? 'gh.exe' : 'gh'], targets);
+      notes.push('Удаляю только gh, который установщик сам положил в ~/.local/bin. gh из Homebrew/winget и вход в GitHub (~/.config/gh) НЕ трогаю.');
+      break;
+    }
+
+    case 'ripgrep': {
+      localBinToolPlan(P, home, isWin, 'ripgrep', [isWin ? 'rg.exe' : 'rg'], targets);
+      notes.push('Удаляю только rg, который установщик сам положил в ~/.local/bin; ripgrep из Homebrew НЕ трогаю.');
+      break;
+    }
+
+    case 'ffmpeg': {
+      localBinToolPlan(P, home, isWin, 'ffmpeg',
+        isWin ? ['ffmpeg.exe', 'ffprobe.exe'] : ['ffmpeg', 'ffprobe'], targets);
+      notes.push(isWin
+        ? 'Удаляю только ffmpeg.exe и ffprobe.exe, которые установщик сам положил в ~/.local/bin.'
+        : 'На macOS FFmpeg ставится через Homebrew — его удаляет `brew uninstall ffmpeg`; чужие копии в ~/.local/bin НЕ трогаю.');
+      break;
+    }
+
     case 'nomad': {
       // v1: АВТО-УДАЛЕНИЕ NOMAD ОТКЛЮЧЕНО (уровень целей). Codex нашёл 4 P0 + 2 P1,
       // ВСЕ — в удалении Nomad (TOCTOU-нора при сносе venv/шимов + клона исходников,
@@ -311,7 +547,10 @@ function uninstallAllPlan(ctx = {}) {
   if (!home) return null;
   const P = platformPath(platform);
   const includeClaude = !!(ctx && ctx.includeClaude);
-  const componentIds = ['mascot', 'bridge', 'course', 'uv'];
+  // AI DriverPack идёт после uv: планы делят ~/.local/bin, а emptydir/pathentry каждого плана
+  // срабатывают, только когда каталог действительно опустел.
+  const componentIds = ['mascot', 'bridge', 'course', 'uv',
+    'ai-memory', 'local-decision', 'deepseek-harness', 'kimi-harness', 'hermes', 'openclaw', 'opencode', 'gh', 'ripgrep', 'ffmpeg'];
   const backupTargets = [
     P.join(home, '.claude', '.credentials.master.env'),
     P.join(home, '.claude', 'chats.db'),

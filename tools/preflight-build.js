@@ -392,11 +392,74 @@ function isLiteBuild() {
   catch (e) { return false; }
 }
 
+// Runtime files that belong to one component: required as soon as components.json declares it
+// (local-decision: the router copied to ~/.claude/scripts and the UserPromptSubmit hook).
+const COMPONENT_RUNTIMES = Object.freeze({
+  'local-decision': ['claude-decision-router.py', 'skill-decision-hook.mjs']
+});
+
+// Component ids declared in <root>/components.json. No file — nothing extra is declared (a bare
+// fixture root); a file that does not parse fails closed: every component runtime becomes required.
+function declaredComponentIds(root) {
+  let raw;
+  try { raw = fs.readFileSync(path.join(root, 'components.json'), 'utf8'); }
+  catch (e) { return new Set(); }
+  try {
+    const data = JSON.parse(raw);
+    return new Set((data.groups || []).flatMap((g) => (g.components || []).map((c) => c && c.id)).filter(Boolean));
+  } catch (e) { return new Set(Object.keys(COMPONENT_RUNTIMES)); }
+}
+
+// These resources are required by both full and lite builds on every platform.
+function checkDriverpackResources(opts = {}) {
+  const root = opts.root || ROOT;
+  const pkg = opts.pkg || JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const resources = pkg.build && pkg.build.extraResources;
+  const declared = declaredComponentIds(root);
+  const componentFiles = Object.keys(COMPONENT_RUNTIMES).filter((id) => declared.has(id))
+    .reduce((all, id) => all.concat(COMPONENT_RUNTIMES[id]), []);
+  const mappings = [
+    { from: 'src/ai-driverpack/runtimes', to: 'ai-driverpack/runtimes',
+      files: ['deepseek-agent.mjs', 'kimi-agent.mjs', 'ai-memory-runtime.mjs'].concat(componentFiles) },
+    { from: 'src/versions.json', to: 'versions.json', files: null }
+  ];
+  const lines = [];
+  let failures = 0;
+  for (const mapping of mappings) {
+    const entry = Array.isArray(resources) && resources.find(r => r && r.from === mapping.from && r.to === mapping.to);
+    if (!entry) {
+      failures++;
+      lines.push(`Нет build.extraResources: ${mapping.from} -> ${mapping.to}`);
+    }
+    for (const name of mapping.files || [path.basename(mapping.from)]) {
+      const relative = mapping.files ? mapping.from + '/' + name : mapping.from;
+      const file = path.join(root, relative);
+      const stat = fs.existsSync(file) && fs.statSync(file);
+      if (!stat || !stat.isFile() || stat.size === 0) {
+        failures++;
+        lines.push(`Отсутствует или пуст обязательный ресурс: ${relative}`);
+      } else if (entry && !makeFilter(Array.isArray(entry.filter) ? entry.filter : entry.filter ? [entry.filter] : null)(name)) {
+        failures++;
+        lines.push(`Фильтр extraResources исключает обязательный ресурс: ${relative}`);
+      }
+    }
+  }
+  if (!failures) {
+    lines.push('Оба маппинга extraResources, три CLI runtime' +
+      (componentFiles.length ? ', файлы компонентов (' + componentFiles.join(', ') + ')' : '') +
+      ' и versions.json проверены: файлы существуют и не пусты.');
+  }
+  return { id: 'ai-driverpack-resources', level: failures ? 'fail' : 'ok', lines };
+}
+
 function runPreflight(opts) {
   opts = opts || {};
   const platform = opts.platform || 'win32';
   const lite = (opts.lite !== undefined) ? opts.lite : isLiteBuild();
   const results = [];
+  if (!(opts.skipConfig && opts.skipSize && !opts.pkg && !fs.existsSync(path.join(opts.root || ROOT, 'package.json')))) {
+    results.push(checkDriverpackResources(opts));
+  }
   // В lite конфиг-пак НЕ вшивается (build-lite.js: LITE_KEEP_*), он стримится с S3 —
   // сверять нечего, гейт свежести относится к ОПУБЛИКОВАННОМУ компоненту config
   // (это проверяет tools/release-check.js), а не к содержимому этого артефакта.
@@ -517,7 +580,7 @@ module.exports = {
   globToRe, makeFilter, winVendorFilter, packedVendorBytes, projectExeSize, checkNsisLimit,
   checkNpmCacheDupes,
   readConfigPackStamp, evaluateConfigFreshness, gitLsRemote, checkConfigFresh,
-  runPreflight, printPreflight, mib,
+  checkDriverpackResources, runPreflight, printPreflight, mib, COMPONENT_RUNTIMES, declaredComponentIds,
 };
 
 if (require.main === module) process.exit(main(process.argv));

@@ -17,7 +17,7 @@
  *
  * ГДЕ искать файлы манифеста. Только там, откуда их берёт генератор манифеста
  * (tools/regen-checksums.js ← fetch-vendor.ps1): vendor/apps (рекурсивно), course/vibecoding-course.zip,
- * nomad-src.sha256 и nomad-src/pyproject.toml. Поиск «по имени где угодно» давал ложное «красное»
+ * nomad-src.sha256, nomad-profile.sha256 и nomad-src/pyproject.toml. Поиск «по имени где угодно» давал ложное «красное»
  * на здоровой офлайн-сборке: одноимённый JetBrainsMono-Regular.ttf лежит и в config-pack, и в
  * nomad-src (другой шрифт, 114 904 Б против 273 900 Б), и гейт ловил расхождение там, где его нет.
  *
@@ -54,11 +54,50 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const SHA256_RE = /^[0-9a-f]{64}$/i;
 
+const REQUIRED_RUNTIME_RESOURCES = [
+  'ai-driverpack/runtimes/deepseek-agent.mjs',
+  'ai-driverpack/runtimes/kimi-agent.mjs',
+  'ai-driverpack/runtimes/ai-memory-runtime.mjs',
+  'versions.json'
+];
+
+// Runtime files of a component (local-decision: router + UserPromptSubmit hook) are required as soon as
+// the packed components.json declares the component — same rule as tools/preflight-build.js.
+const COMPONENT_RUNTIME_RESOURCES = Object.freeze({
+  'local-decision': ['ai-driverpack/runtimes/claude-decision-router.py', 'ai-driverpack/runtimes/skill-decision-hook.mjs']
+});
+
+function requiredRuntimeResources(resourcesDir) {
+  const pre = require('./preflight-build.js');
+  const declared = pre.declaredComponentIds(resourcesDir);
+  return Object.keys(COMPONENT_RUNTIME_RESOURCES).filter((id) => declared.has(id))
+    .reduce((all, id) => all.concat(COMPONENT_RUNTIME_RESOURCES[id]), REQUIRED_RUNTIME_RESOURCES.slice());
+}
+
+function verifyRuntimeResources(resourcesDir) {
+  const missing = [];
+  const required = requiredRuntimeResources(resourcesDir);
+  for (const relative of required) {
+    const target = path.join(resourcesDir, relative);
+    const stat = fs.existsSync(target) && fs.statSync(target);
+    if (!stat || !stat.isFile() || stat.size === 0) missing.push(relative);
+  }
+  return { checked: required.length - missing.length, missing };
+}
+
 // Относительные пути (от vendor/), где лежат хешируемые файлы. Зеркало regen-checksums.js; тест
 // сверяет, что список здесь и там не разъехался.
-const HASHED_LOCATIONS = [/^apps\//, /^course\/vibecoding-course\.zip$/, /^nomad-src\.sha256$/, /^nomad-src\/pyproject\.toml$/];
+const HASHED_LOCATIONS = [
+  /^apps\//,
+  /^course\/vibecoding-course\.zip$/,
+  /^nomad-src\.sha256$/,
+  /^nomad-profile\.sha256$/,
+  /^nomad-src\/pyproject\.toml$/,
+  /^(?:hermes|openclaw)-bundle\/(?:bundle-manifest\.json|SHA256SUMS)$/,
+];
 const relOf = (dir, p) => path.relative(dir, p).split(path.sep).join('/');
 const isHashedLocation = (rel) => HASHED_LOCATIONS.some((re) => re.test(rel));
+const isRelKeyLocation = (rel) => /^(?:hermes|openclaw)-bundle\//.test(rel);
 
 function sha256(file) {
   const h = crypto.createHash('sha256');
@@ -106,7 +145,7 @@ function sourceNames(source, pkg) {
   for (const p of walk(source, [])) {
     const rel = relOf(source, p);
     if (!isHashedLocation(rel)) continue;
-    if (pass(rel)) names.add(path.basename(p));
+    if (pass(rel)) names.add(isRelKeyLocation(rel) ? rel : path.basename(p));
   }
   return names;
 }
@@ -124,18 +163,32 @@ function verify(dir, opts) {
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const files = (manifest && typeof manifest === 'object' && manifest.files && typeof manifest.files === 'object') ? manifest.files : {};
   const pkg = opts.pkg || readPackage();
+  const pre = require('./preflight-build.js');
+  const passVendor = pre.winVendorFilter(pkg).filter;
   const excusedByFilter = filterExcludedNames(pkg);
   const inSource = opts.source ? sourceNames(opts.source, pkg) : null;
-  const isRequired = (name) => !excusedByFilter.has(name) && (inSource === null || inSource.has(name));
+  const isRequired = (name) => {
+    if (name.includes('/')) {
+      if (!passVendor(name)) return false;
+      return inSource === null || inSource.has(name);
+    }
+    return !excusedByFilter.has(name) && (inSource === null || inSource.has(name));
+  };
 
   const byName = new Map();
   for (const p of walk(dir, [])) {
-    if (!isHashedLocation(relOf(dir, p))) continue;
-    const name = path.basename(p);
-    if (!byName.has(name)) byName.set(name, []);
-    byName.get(name).push(p);
+    const rel = relOf(dir, p);
+    if (!isHashedLocation(rel)) continue;
+    const key = isRelKeyLocation(rel) ? rel : path.basename(p);
+    if (!byName.has(key)) byName.set(key, []);
+    byName.get(key).push(p);
   }
-  const res = { checked: 0, bad: [], missing: [], missingRequired: [], excused: [], unhashed: [], entries: Object.keys(files).length };
+  const parentDir = path.dirname(dir);
+  const runtimeResources = /^resources$/i.test(path.basename(parentDir))
+    ? verifyRuntimeResources(parentDir)
+    : { checked: 0, missing: [] };
+  const res = { checked: 0, bad: [], missing: [], missingRequired: [], excused: [], unhashed: [],
+    entries: Object.keys(files).length, runtimeResources };
   for (const [name, entry] of Object.entries(files)) {
     const copies = byName.get(name);
     if (!copies) {
@@ -212,7 +265,10 @@ function main(argv) {
   for (const n of r.missingRequired) {
     console.error(tag + 'ПРОПАЛ ИЗ СБОРКИ: ' + n + ' — есть в манифесте и не исключён фильтром упаковки');
   }
-  const defects = r.bad.length + r.unhashed.length + r.missingRequired.length;
+  for (const relative of r.runtimeResources.missing) {
+    console.error(tag + 'ОБЯЗАТЕЛЬНЫЙ РЕСУРС отсутствует или пуст: resources/' + relative);
+  }
+  const defects = r.bad.length + r.unhashed.length + r.missingRequired.length + r.runtimeResources.missing.length;
   if (defects) {
     if (r.bad.length) {
       console.error(tag + r.bad.length + ' файл(ов) в сборке не совпадают с checksums.json: на машине человека ' +
@@ -229,4 +285,5 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { verify, sha256, main, filterExcludedNames, sourceNames, HASHED_LOCATIONS };
+module.exports = { verify, verifyRuntimeResources, REQUIRED_RUNTIME_RESOURCES, COMPONENT_RUNTIME_RESOURCES, requiredRuntimeResources,
+  sha256, main, filterExcludedNames, sourceNames, HASHED_LOCATIONS };

@@ -107,11 +107,52 @@ else
 fi
 
 # --- Расширения: ОБА — панель Claude (anthropic.claude-code) и Codex (openai.chatgpt) ---
+# Предел одной установки расширения, с (зеркало vscode.ps1): 20 минут. Раньше CLI редактора ждали без
+# предела, и зависший запуск держал шаг вечно. Не уложился — hm_run_with_timeout (_lib.sh) снимает всё
+# дерево команды (код 124), второй запуск поверх живого первого не получается.
+EXT_TIMEOUT_SEC=1200
+# Перед повтором открытый VS Code просим закрыть и ждём до этого предела, с (сами не закрываем).
+EXT_CLOSE_WAIT_SEC="${HM_EXT_CLOSE_WAIT_SEC:-180}"
+case "$EXT_CLOSE_WAIT_SEC" in ''|*[!0-9]*) EXT_CLOSE_WAIT_SEC=180 ;; esac
+
+# Открыт ли редактор: процесс главного бинаря бандла (Contents/MacOS/…). Помощники (Code Helper)
+# лежат в Contents/Frameworks и сюда не попадают. $1 — имя бандла.
+hm_editor_running() { pgrep -f "$1/Contents/MacOS/" >/dev/null 2>&1; }
+
+# Перед повтором: открытый редактор — частая причина того, что установка расширения не доходит до
+# конца. Просим закрыть окно и ждём; сами не закрываем — несохранённая работа человека важнее шага.
+# $1 — бандл, $2 — имя для человека, $3 — предел ожидания, с.
+hm_wait_editor_closed() {
+  local max="${3:-0}" waited=0
+  [ "$max" -gt 0 ] 2>/dev/null || return 0
+  hm_editor_running "$1" || return 0
+  echo "  $2 сейчас открыт: закрой его окно (сохрани работу) — повтор начну, как только он закроется. Жду до $(( (max + 59) / 60 )) мин, сам не закрываю."
+  while [ "$waited" -lt "$max" ]; do
+    sleep 5; waited=$((waited + 5))
+    if ! hm_editor_running "$1"; then echo "  $2 закрыт — повторяю установку."; return 0; fi
+    if [ $((waited % 60)) -eq 0 ]; then echo "  …жду, пока закроется $2: прошло $((waited / 60)) мин"; fi
+  done
+  echo "  $2 так и не закрыли — повторяю при открытом окне (установка может идти дольше обычного)."
+  return 0
+}
+
+# Установка расширения CLI редактора с пределом EXT_TIMEOUT_SEC. Не уложилась — говорим прямо, иначе
+# человек видел бы только «не подтвердилось». Код возврата — как у hm_run_with_timeout (124 — предел).
+hm_ext_cli_install() {
+  local rc=0
+  hm_run_with_timeout "$EXT_TIMEOUT_SEC" "$@" || rc=$?
+  if [ "$rc" -eq 124 ]; then
+    echo "  установка расширения не уложилась в $((EXT_TIMEOUT_SEC / 60)) мин и остановлена; проверяю, что успело встать."
+  fi
+  return "$rc"
+}
+
 ext_present() {
   # $1=cli $2=extId ; ретрай на лаг --list-extensions. Сравнение в lowercase (GNU grep 3.0-safe).
+  # Список — тоже с пределом: зависший CLI не должен держать шаг.
   k=0
   while [ "$k" -lt 3 ]; do
-    if "$1" --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' \
+    if hm_run_with_timeout 120 "$1" --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' \
         | grep -Fx "$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')" >/dev/null; then
       return 0
     fi
@@ -139,11 +180,13 @@ install_ext() {
   # Приоритет — вшитый .vsix (офлайн); фолбэк — Marketplace по id.
   if [ -n "$vsix" ]; then
     echo "  из вшитого vsix (офлайн): $vsix"
-    "$cli" --install-extension "$vsix" --force
+    hm_ext_cli_install "$cli" --install-extension "$vsix" --force
     if ext_present "$cli" "$extId"; then echo "  $extId: на месте (офлайн vsix)."; return 0; fi
     echo "  $extId: vsix не подтвердился — пробую Marketplace..."
+    # Повтор — после закрытия окна VS Code (если оно открыто): сами его не закрываем.
+    hm_wait_editor_closed "Visual Studio Code.app" "VS Code" "$EXT_CLOSE_WAIT_SEC"
   fi
-  "$cli" --install-extension "$extId" --force
+  hm_ext_cli_install "$cli" --install-extension "$extId" --force
   if ext_present "$cli" "$extId"; then echo "  $extId: на месте."; return 0; fi
   echo "  $extId: не подтвердилось."; return 1
 }

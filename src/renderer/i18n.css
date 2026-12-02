@@ -1,0 +1,145 @@
+/* ==========================================================================
+   Arabic RTL Layout & LTR Code Protection (Nomad Unified 2.5.1)
+
+   Mirroring is done by the browser itself: <html dir="rtl"> already reverses flex
+   rows, grids, lists and every logical property (margin-inline-*, padding-inline-*,
+   inset-inline-*, text-align: start / end). That is why this file contains NO
+   `flex-direction: row-reverse` and NO fixed grid templates: `row-reverse` on top of
+   dir="rtl" flipped a row BACK into LTR order (the first item ended up on the left
+   again), and a hard-coded grid only restored stale column widths.
+
+   The base stylesheet (styles.css) uses logical properties, so the only rules left
+   here are the ones the document direction cannot provide on its own.
+   ========================================================================== */
+
+/* 1. Document Direction */
+[dir="rtl"] {
+  direction: rtl;
+  text-align: right;
+}
+
+[dir="ltr"] {
+  direction: ltr;
+  text-align: left;
+}
+
+/* 2. Directional glyphs: the chevron of the Copilot collapse button points the other way */
+[dir="rtl"] .chevron-icon {
+  transform: scaleX(-1);
+  display: inline-block;
+}
+
+/* 3. Arabic typography: monospace + letter-spacing stretches the joins between letters
+      (kashida-like gaps), so small-caps labels fall back to the UI font without tracking */
+[dir="rtl"] .group-title,
+[dir="rtl"] .wc-steps-title,
+[dir="rtl"] .tips-label,
+[dir="rtl"] .log-head,
+[dir="rtl"] .badge {
+  letter-spacing: 0;
+  font-family: var(--font-sans);
+}
+
+/* 4. Language Switcher Widget (Nomad Zinc Light & Dark Styling) */
+.lang-selector-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--nd-surface, #FFFFFF);
+  border: 1px solid var(--nd-border, #E4E4E7);
+  border-radius: 999px;
+  padding: 2px 4px;
+  font-size: 11px;
+  color: var(--nd-text, #09090B);
+  direction: ltr !important;
+}
+
+.lang-btn {
+  background: transparent;
+  border: none;
+  color: var(--nd-text-muted, #52525B);
+  font-family: var(--font-sans, sans-serif);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.lang-btn:hover {
+  color: var(--nd-text, #09090B);
+}
+
+.lang-btn.active {
+  background: var(--nd-accent, #18181B);
+  color: var(--nd-accent-fg, #FFFFFF);
+  font-weight: 600;
+}
+
+/* 5. CRITICAL INVARIANT: terminal stream, code, key combos and reports MUST stay LTR.
+      `isolate` (not `embed`): the LTR run must not reorder the Arabic text around it. */
+[dir="rtl"] pre,
+[dir="rtl"] code,
+[dir="rtl"] kbd,
+[dir="rtl"] samp,
+[dir="rtl"] .log,
+[dir="rtl"] .terminal-log,
+[dir="rtl"] .terminal-stream,
+[dir="rtl"] .stack-trace,
+[dir="rtl"] .report-pre,
+[dir="rtl"] .copilot-code,
+[dir="rtl"] .copilot-trace,
+[dir="rtl"] .copilot-snippet,
+[dir="rtl"] .mono,
+[dir="rtl"] .path-display,
+[dir="rtl"] .file-path,
+[dir="rtl"] .dir-path,
+[dir="rtl"] .code-block,
+[dir="rtl"] .hash-val,
+[dir="rtl"] .env-var,
+[dir="rtl"] .rule-id,
+[dir="rtl"] .action-id {
+  direction: ltr !important;
+  text-align: left !important;
+  unicode-bidi: isolate !important;
+  font-family: var(--font-mono, "JetBrains Mono", monospace) !important;
+}
+
+/* 6. Fields that hold Latin-only secrets and ids (API keys) are typed left-to-right */
+[dir="rtl"] .ns-key-input,
+[dir="rtl"] .ns-keys-grid input {
+  direction: ltr;
+  text-align: left;
+}
+
+/* 7. Track B (2026-11): Omleton, the compact finish (finish-clean), «Что понадобится» and the
+      «Что дальше» memo. Their layout is built on logical properties (inset-inline-*,
+      padding-inline-*, margin-inline-*) and on flex / grid, so <html dir="rtl"> mirrors them by
+      itself: the mascot moves to the right edge, the two finish columns swap, the fold chips
+      and the view switch are laid out from the right. Only what the direction cannot give is here.
+
+      Arabic at 11–12 px reads noticeably worse than Cyrillic or Latin of the same size, and the
+      new blocks are exactly the compact ones: they get half a pixel and a looser line. */
+[dir="rtl"] .card-brief,
+[dir="rtl"] .pack-desc,
+[dir="rtl"] .wc-need-list,
+[dir="rtl"] .ns-clean .ns-steps,
+[dir="rtl"] .ns-clean .ns-access-title,
+[dir="rtl"] .ns-clean .ns-access-t,
+[dir="rtl"] .ns-fold > summary,
+[dir="rtl"] .ns-clean-extras > .ns-more > summary {
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+[dir="rtl"] .finish-switch-btn,
+[dir="rtl"] .wc-need-toggle,
+[dir="rtl"] .pack-skills-toggle { font-size: 12px; }
+[dir="rtl"] .finish-switch-btn { height: 24px; }
+
+/* The memo document lives in a Shadow DOM: rules of this file do not reach it. Its direction,
+   the LTR isolation of the terminal, code and key caps (direction: ltr; text-align: left;
+   unicode-bidi: isolate) and the mirrored borders are injected next to the document by
+   hmMemoPolish in app.js (HM_MEMO_CSS). Here is only the frame around it. */
+[dir="rtl"] .memo-title { text-align: right; }
+[dir="rtl"] #memo-host { direction: rtl; }

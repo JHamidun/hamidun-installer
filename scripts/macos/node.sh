@@ -16,6 +16,9 @@ else
   # Записи в index.json идут от новых к старым; у LTS "lts" — строка (кодовое имя), у остальных false.
   # Таймауты обязательны: curl без --max-time на РФ-DPI виснет молча навсегда.
   VER=$(curl -fsSL --connect-timeout 20 --max-time 900 --retry 3 --retry-connrefused https://nodejs.org/dist/index.json \
+    | grep -o '{[^{}]*}' | grep '"lts":"' | grep '"version":"v24\.' | head -n1 \
+    | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' || true)
+  [ -z "$VER" ] && VER=$(curl -fsSL --connect-timeout 20 --max-time 900 --retry 3 --retry-connrefused https://nodejs.org/dist/index.json \
     | grep -o '{[^{}]*}' | grep '"lts":"' | head -n1 \
     | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' || true)
   [ -z "$VER" ] && { echo "Не удалось определить LTS-версию Node.js (сеть недоступна или очень медленная, либо изменился формат index.json) — повтори установку этого компонента."; exit 1; }

@@ -1,832 +1,1548 @@
-/* Hamidun Setup — UI styles
-   Palette & type ported from Hamidun Academy design tokens.
-*/
+/* ==========================================================================
+   Nomad Unified Design System 2.5.1 — Monochrome Zinc & Liquid Glass
+   Supports Light Monochrome Zinc (default) & Dark Liquid Glass themes.
+   Zero cartoon clutter, zero decorative gradients, crisp 1px hairlines.
+   ========================================================================== */
+
 :root {
-  --h-primary: #2D2FE8;
-  --h-primary-hover: #4244ff;
-  --h-deep: #010334;
-  --h-cyan: #29A9FF;
-  --h-green: #62C584;
-  --h-red: #F95D51;
-  --h-yellow: #F5D547;
+  /* Core Monochrome Zinc Palette (Immutable Reference Tokens) */
+  --zinc-950: #09090B;
+  --zinc-900: #121215;
+  --zinc-850: #18181B;
+  --zinc-800: #27272A;
+  --zinc-700: #3F3F46;
+  --zinc-600: #52525B;
+  --zinc-500: #71717A;
+  --zinc-400: #A1A1AA;
+  --zinc-300: #D4D4D8;
+  --zinc-200: #E4E4E7;
+  --zinc-50:  #FAFAFA;
 
-  --h-font-head: "Inter Tight", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  --h-font-body: "Manrope", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  --h-font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, Menlo, monospace;
+  /* Semantic Status — Subdued High-Contrast */
+  --status-ok:          #16A34A;
+  --status-ok-bg:       rgba(22, 163, 74, 0.10);
+  --status-ok-border:   rgba(22, 163, 74, 0.26);
+  --status-warn:        #D97706;
+  --status-warn-bg:     rgba(245, 158, 11, 0.10);
+  --status-warn-border: rgba(245, 158, 11, 0.28);
+  --status-err:         #EF4444;
+  --status-err-bg:      rgba(239, 68, 68, 0.10);
+  --status-err-border:  rgba(239, 68, 68, 0.28);
 
-  --h-r-md: 10px;
-  --h-r-lg: 16px;
-  --h-r-pill: 999px;
+  /* Typography Stack: Geist / Inter Clean Hierarchy */
+  --font-sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  --h-font-head: var(--font-sans);
+  --h-font-body: var(--font-sans);
+  --h-font-mono: var(--font-mono);
+
+  /* Apple Liquid Glass Reference Parameters */
+  --glass-bg:           rgba(24, 24, 27, 0.70);
+  --glass-bg-elevated:  rgba(39, 39, 42, 0.65);
+  --glass-blur:         blur(16px) saturate(180%);
+  --glass-border:       1px solid rgba(255, 255, 255, 0.08);
+  --glass-border-hover: 1px solid rgba(255, 255, 255, 0.16);
+  --glass-highlight:    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --glass-shadow:       0 8px 32px rgba(0, 0, 0, 0.40);
+
+  /* Corner Radii */
+  --r-sm:   6px;
+  --r-md:   8px;
+  --r-lg:   12px;
+  --r-xl:   16px;
+  --r-pill: 999px;
 }
 
-/* dark scheme (token values) */
-.h-dark {
-  --bg: #070926;
-  --bg-soft: #0C0F35;
-  --surface: #0F1238;
-  --surface-2: #141748;
-  --border: #1F2350;
-  --border-strong: #2B2F65;
-  --text: #F0F1FA;
-  --text-muted: #A8AAC4;
-  --text-subtle: #7174A0;
+/* ==========================================================================
+   Theme Semantic Variables (Nomad 2.5.1 Light Default + Dark Mode)
+   ========================================================================== */
+body.h-frame,
+html[data-nd-theme="light"] body.h-frame {
+  --nd-bg:               #FAFAFA;
+  --nd-surface:          #FFFFFF;
+  --nd-surface-soft:     #F4F4F5;
+  --nd-surface-hover:    #F4F4F5;
+  --nd-border:           #E4E4E7;
+  --nd-border-strong:    #D4D4D8;
+  --nd-text:             #09090B;
+  --nd-text-muted:       #52525B;
+  --nd-text-subtle:      #71717A;
+  --nd-accent:           #18181B;
+  --nd-accent-hover:     #27272A;
+  --nd-accent-fg:        #FFFFFF;
+  --nd-checked-bg:       #FFFFFF;
+  --nd-checked-border:   #18181B;
+  --nd-badge-bg:         #F4F4F5;
+  --nd-badge-fg:         #52525B;
+  --nd-badge-border:     #E4E4E7;
+  --nd-rec-bg:           #18181B;
+  --nd-rec-fg:           #FFFFFF;
+  --nd-shadow-card:      0 1px 2px rgba(9, 9, 11, 0.04);
+  --nd-shadow-checked:   0 2px 8px rgba(9, 9, 11, 0.06);
+  --nd-shadow-modal:     0 20px 48px rgba(9, 9, 11, 0.16);
+  --nd-overlay:          rgba(9, 9, 11, 0.42);
+  --h-primary:           var(--nd-accent);
+  --h-yellow:            #B45309;
+  --text-muted:          var(--nd-text-muted);
+}
+
+html[data-nd-theme="dark"] body.h-frame {
+  --nd-bg:               #09090B;
+  --nd-surface:          rgba(24, 24, 27, 0.78);
+  --nd-surface-soft:     #121215;
+  --nd-surface-hover:    rgba(39, 39, 42, 0.72);
+  --nd-border:           rgba(255, 255, 255, 0.08);
+  --nd-border-strong:    rgba(255, 255, 255, 0.18);
+  --nd-text:             #FAFAFA;
+  --nd-text-muted:       #A1A1AA;
+  --nd-text-subtle:      #71717A;
+  --nd-accent:           #FAFAFA;
+  --nd-accent-hover:     #FFFFFF;
+  --nd-accent-fg:        #09090B;
+  --nd-checked-bg:       rgba(255, 255, 255, 0.05);
+  --nd-checked-border:   rgba(250, 250, 250, 0.38);
+  --nd-badge-bg:         rgba(255, 255, 255, 0.05);
+  --nd-badge-fg:         #A1A1AA;
+  --nd-badge-border:     rgba(255, 255, 255, 0.10);
+  --nd-rec-bg:           rgba(255, 255, 255, 0.10);
+  --nd-rec-fg:           #FAFAFA;
+  --nd-shadow-card:      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --nd-shadow-checked:   inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 16px rgba(0, 0, 0, 0.25);
+  --nd-shadow-modal:     0 24px 64px rgba(0, 0, 0, 0.65);
+  --nd-overlay:          rgba(9, 9, 11, 0.72);
+  --h-primary:           var(--nd-accent);
+  --h-yellow:            #F59E0B;
+  --text-muted:          var(--nd-text-muted);
+  --status-ok:           #10B981;
+  --status-warn:         #F59E0B;
 }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 
 .h-frame {
-  font-family: var(--h-font-body);
-  background:
-    radial-gradient(1200px 600px at 80% -10%, rgba(45,47,232,.22), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgba(41,169,255,.12), transparent 55%),
-    var(--bg);
-  color: var(--text);
+  font-family: var(--font-sans);
+  background: var(--nd-bg);
+  color: var(--nd-text);
   -webkit-font-smoothing: antialiased;
   -webkit-user-select: none;
   user-select: none;
-  font-size: 15px;
+  font-size: 13.5px;
   line-height: 1.5;
+  transition: background-color .16s ease, color .16s ease;
 }
 
 .view {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  padding: 28px 32px 22px;
+  padding: 20px 28px 18px;
 }
 .hidden { display: none !important; }
 
-/* ---- hero / brand ---- */
-.hero { flex: 0 0 auto; display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
-.hero.compact { margin-bottom: 12px; }
+/* Emoji Clutter Removal Invariant (Omleton the mascot is back — see «Track B» at the end of the file) */
+.mascot, .tips-mascot { flex: 0 0 auto; object-fit: contain; user-select: none; }
+.pack-emoji, .modal-emoji { display: none !important; }
 
-/* Омлетон — маскот в шапке (на прогрессе компактнее). */
+/* ---- Header & Hero Section ---- */
+.hero {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--nd-border);
+}
+.hero.compact { margin-bottom: 10px; padding-bottom: 10px; }
+
+.brand { display: flex; align-items: center; gap: 12px; }
+.header-right { display: flex; align-items: center; gap: 8px; }
+
+/* Omleton, the mascot, sits where the abstract brand tile (.hmark) used to be. */
 .mascot {
-  height: 72px; width: auto;
-  margin-left: auto; align-self: center;
-  filter: drop-shadow(0 4px 10px rgba(0,0,0,.35));
-}
-.hero.compact .mascot { height: 56px; }
-.brand { display: flex; align-items: center; gap: 16px; }
-.hmark {
   width: 52px; height: 52px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--h-primary), var(--h-cyan));
-  color: #fff;
-  font-family: var(--h-font-head);
-  font-weight: 800;
-  font-size: 28px;
-  display: grid; place-items: center;
-  box-shadow: 0 10px 30px rgba(45,47,232,.45);
+  cursor: pointer;
+  -webkit-user-drag: none;
+  transform-origin: 50% 85%;
+  filter: drop-shadow(0 1px 1.5px rgba(9, 9, 11, 0.16));
+  transition: transform .18s cubic-bezier(.3, .7, .3, 1);
 }
+.hero.compact .mascot { width: 44px; height: 44px; }
+.brand > div { min-width: 0; }
+
 h1 {
-  font-family: var(--h-font-head);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-size: 26px;
+  font-family: var(--font-sans);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  font-size: 18px;
+  line-height: 1.2;
   margin: 0;
+  color: var(--nd-text);
 }
-.lead { color: var(--text-muted); margin: 2px 0 0; font-size: 14px; }
+.lead { color: var(--nd-text-muted); margin: 2px 0 0; font-size: 13px; }
 
-/* ---- scroll area (groups + packs) ---- */
-.scroll { flex: 1 1 auto; overflow-y: auto; padding-right: 6px; min-height: 0; }
-.scroll::-webkit-scrollbar { width: 8px; }
-.scroll::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 8px; }
+/* Theme Toggle Pill */
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--nd-border);
+  background: var(--nd-surface);
+  color: var(--nd-text-muted);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color .14s ease, color .14s ease, background .14s ease;
+}
+.theme-toggle-btn:hover {
+  border-color: var(--nd-border-strong);
+  color: var(--nd-text);
+}
+html[data-nd-theme="light"] .theme-icon-sun { display: none; }
+html[data-nd-theme="light"] .theme-icon-moon { display: block; }
+html[data-nd-theme="dark"] .theme-icon-sun { display: block; }
+html[data-nd-theme="dark"] .theme-icon-moon { display: none; }
 
-/* ---- component groups ---- */
+/* ---- Scroll Area ---- */
+.scroll { flex: 1 1 auto; overflow-y: auto; padding-inline-end: 6px; min-height: 0; }
+.scroll::-webkit-scrollbar { width: 6px; }
+.scroll::-webkit-scrollbar-track { background: transparent; }
+.scroll::-webkit-scrollbar-thumb { background: var(--nd-border-strong); border-radius: 6px; }
+
+/* ---- Help Row & Inline Nika Trigger ---- */
+.help-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0 0 8px;
+}
+.linkbtn {
+  background: none; border: none; color: var(--nd-text-muted);
+  font-family: var(--font-sans); font-size: 12px; font-weight: 500;
+  cursor: pointer; padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.linkbtn:hover { color: var(--nd-text); }
+
+.btn-nika-inline {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--nd-border-strong);
+  background: var(--nd-surface);
+  color: var(--nd-text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+  box-shadow: var(--nd-shadow-card);
+  transition: all .14s ease;
+}
+.btn-nika-inline:hover {
+  background: var(--nd-surface-hover);
+  border-color: var(--nd-accent);
+}
+
+/* ---- Select-Screen Embedded Nika Q&A Drawer ---- */
+.select-nika-drawer {
+  flex: 0 0 auto;
+  background: var(--nd-surface);
+  border: 1px solid var(--nd-border-strong);
+  border-radius: var(--r-lg);
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  box-shadow: var(--nd-shadow-checked);
+}
+.select-nika-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.select-nika-feed {
+  max-height: min(140px, 22vh);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+.select-nika-feed:empty { display: none; }
+
+/* ---- Preset Bar & DriverPack Category Filter Pills ---- */
+.preset-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
+.preset-btn {
+  flex: 1 1 200px; padding: 7px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--nd-border);
+  background: var(--nd-surface);
+  color: var(--nd-text-muted);
+  font-family: var(--font-sans); font-size: 12.5px; font-weight: 550;
+  cursor: pointer; text-align: start;
+  transition: all .14s ease;
+}
+.preset-btn:hover { color: var(--nd-text); border-color: var(--nd-border-strong); }
+.preset-btn.active {
+  background: var(--nd-accent);
+  border-color: var(--nd-accent);
+  color: var(--nd-accent-fg);
+}
+
+.driverpack-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+}
+.dp-filter-pill {
+  padding: 4px 11px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--nd-border);
+  background: var(--nd-surface);
+  color: var(--nd-text-muted);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .14s ease;
+}
+.dp-filter-pill:hover {
+  border-color: var(--nd-border-strong);
+  color: var(--nd-text);
+}
+.dp-filter-pill.active {
+  background: var(--nd-surface-soft);
+  border-color: var(--nd-accent);
+  color: var(--nd-text);
+  font-weight: 600;
+}
+
+/* ---- Disk Line & Preflight Banner ---- */
+.disk-line {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--nd-text-muted);
+  padding: 5px 10px;
+  margin-bottom: 8px;
+  border-radius: var(--r-md);
+  background: var(--nd-surface-soft);
+  border: 1px solid var(--nd-border);
+}
+.preflight-warn {
+  flex: 0 0 auto;
+  background: var(--status-warn-bg);
+  border: 1px solid var(--status-warn-border);
+  border-radius: var(--r-md);
+  color: var(--nd-text);
+  padding: 8px 12px; margin-bottom: 8px; font-size: 12px; line-height: 1.45;
+}
+.preflight-warn b { color: var(--status-warn); }
+
+/* ---- Component Groups ---- */
 .groups { flex: 0 0 auto; }
-
-.group { margin-bottom: 18px; }
+.group { margin-bottom: 14px; }
 .group-title {
-  font-family: var(--h-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.12em;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--text-subtle);
-  margin: 0 0 8px 2px;
+  color: var(--nd-text-subtle);
+  margin: 0 0 6px;
+  margin-inline-start: 2px;
 }
 
+/* ---- Minimalist Nomad Cards ---- */
 .card {
   display: flex; align-items: flex-start; gap: 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--h-r-md);
-  padding: 12px 14px;
-  margin-bottom: 8px;
+  background: var(--nd-surface);
+  /* No backdrop-filter and no opacity here: either one turns every card into its own
+     stacking context, and then the «?» tooltip (z-index: 50) is painted UNDER the next card. */
+  border: 1px solid var(--nd-border);
+  box-shadow: var(--nd-shadow-card);
+  border-radius: var(--r-lg);
+  padding: 10px 14px;
+  margin-bottom: 6px;
   cursor: pointer;
-  transition: border-color .15s, background .15s, transform .05s;
+  transition: border-color .14s ease, background .14s ease, box-shadow .14s ease;
 }
-.card:hover { border-color: var(--border-strong); background: var(--surface-2); }
-.card.checked { border-color: var(--h-primary); background: rgba(45,47,232,.10); }
-.card.disabled { opacity: .5; cursor: not-allowed; }
+.card:hover {
+  border-color: var(--nd-border-strong);
+  background: var(--nd-surface-hover);
+}
+/* The card under the pointer or with keyboard focus is lifted above its siblings, so its
+   tooltip can never be covered by the cards that follow it in the list. */
+.card:hover, .card:focus-within { position: relative; z-index: 20; }
+.card.checked {
+  border-color: var(--nd-checked-border);
+  background: var(--nd-checked-bg);
+  box-shadow: var(--nd-shadow-checked);
+}
+.card.disabled { opacity: 0.45; cursor: not-allowed; }
 
 .checkbox {
   flex: 0 0 auto;
-  width: 20px; height: 20px; margin-top: 1px;
-  border-radius: 6px;
-  border: 2px solid var(--border-strong);
+  width: 17px; height: 17px; margin-top: 2px;
+  border-radius: 5px;
+  border: 1px solid var(--nd-border-strong);
+  background: var(--nd-surface);
   display: grid; place-items: center;
-  transition: background .15s, border-color .15s;
+  transition: background .14s ease, border-color .14s ease;
 }
-.card.checked .checkbox { background: var(--h-primary); border-color: var(--h-primary); }
-.checkbox svg { opacity: 0; }
-.card.checked .checkbox svg { opacity: 1; }
+.card.checked .checkbox,
+.pack-card.checked .checkbox {
+  background: var(--nd-accent);
+  border-color: var(--nd-accent);
+  color: var(--nd-accent-fg);
+}
+.checkbox svg { opacity: 0; stroke: var(--nd-accent-fg); width: 11px; height: 11px; }
+.card.checked .checkbox svg,
+.pack-card.checked .checkbox svg { opacity: 1; stroke: var(--nd-accent-fg); }
+.checkbox svg path { stroke: currentColor; }
 
 .card-body { flex: 1 1 auto; min-width: 0; }
 .card-name {
-  font-family: var(--h-font-head);
-  font-weight: 600; font-size: 15px;
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-family: var(--font-sans);
+  font-weight: 600; font-size: 13.5px;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  color: var(--nd-text);
 }
-.card-desc { color: var(--text-muted); font-size: 13px; margin-top: 2px; }
+.card-desc { color: var(--nd-text-muted); font-size: 12px; margin-top: 2px; line-height: 1.45; }
+.card-brief {
+  color: var(--nd-text-subtle);
+  font-size: 11.5px;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+
+/* ---- Badges ---- */
 .badge {
-  font-family: var(--h-font-mono);
-  font-size: 10px; letter-spacing: .05em;
-  padding: 2px 7px; border-radius: var(--h-r-pill);
-  background: var(--surface-2); color: var(--text-subtle);
-  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 10px; letter-spacing: .02em;
+  padding: 1px 7px; border-radius: var(--r-pill);
+  background: var(--nd-badge-bg);
+  color: var(--nd-badge-fg);
+  border: 1px solid var(--nd-badge-border);
 }
-.badge.admin { color: var(--h-yellow); border-color: rgba(245,213,71,.3); }
-.badge.dep { color: var(--h-cyan); border-color: rgba(41,169,255,.3); }
-.badge.ok { color: var(--h-green); border-color: rgba(98,197,132,.4); background: rgba(98,197,132,.08); }
-.badge.upd { color: var(--h-yellow); border-color: rgba(245,213,71,.4); background: rgba(245,213,71,.08); }
-.badge.rec { color: var(--h-green); border-color: rgba(98,197,132,.5); background: rgba(98,197,132,.12); font-weight: 600; }
-.badge.online { color: var(--h-cyan); border-color: rgba(41,169,255,.35); background: rgba(41,169,255,.08); }
+.badge.admin { color: var(--status-warn); border-color: var(--status-warn-border); background: var(--status-warn-bg); }
+.badge.dep { color: var(--nd-text-muted); border-color: var(--nd-border-strong); }
+.badge.ok { color: var(--status-ok); border-color: var(--status-ok-border); background: var(--status-ok-bg); }
+.badge.upd { color: var(--status-warn); border-color: var(--status-warn-border); background: var(--status-warn-bg); }
+.badge.rec { color: var(--nd-rec-fg); border-color: var(--nd-accent); background: var(--nd-rec-bg); font-weight: 600; }
+.badge.online, .badge-online { color: var(--status-ok); border-color: var(--status-ok-border); background: var(--status-ok-bg); }
+.badge-offline { color: var(--status-warn); border-color: var(--status-warn-border); background: var(--status-warn-bg); }
 
-/* ---- ряд действий для уже установленного компонента (Фаза 2) ---- */
-.card.installed { opacity: .97; }
-.installed-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
-.installed-actions .card-note { flex-basis: 100%; margin: 0 0 2px; color: var(--text-muted); font-size: 12px; }
-.installed-status { font-size: 12px; color: var(--text-subtle); }
-.act-repair.on { color: var(--h-yellow); text-decoration: underline; }
-.act-uninstall { color: var(--h-red); }
+/* Installed Component Actions */
+.installed-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+.installed-actions .card-note { flex-basis: 100%; margin: 0 0 2px; color: var(--nd-text-muted); font-size: 11.5px; }
+.installed-status { font-size: 11.5px; color: var(--nd-text-subtle); }
+.act-repair.on { color: var(--status-warn); text-decoration: underline; }
+.act-uninstall { color: var(--status-err); }
 
-/* ---- «?» подсказка у компонента ---- */
+/* Info Tip Tooltip */
 .info {
   position: relative;
   flex: 0 0 auto;
-  width: 16px; height: 16px;
+  width: 15px; height: 15px;
   display: inline-grid; place-items: center;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--nd-border-strong);
   border-radius: 50%;
-  color: var(--text-subtle);
-  font-family: var(--h-font-mono);
-  font-size: 10px; font-weight: 700; line-height: 1;
+  color: var(--nd-text-muted);
+  font-family: var(--font-mono);
+  font-size: 9.5px; font-weight: 700; line-height: 1;
   cursor: help;
 }
-.info:hover, .info:focus { border-color: var(--h-cyan); color: var(--h-cyan); }
-.info:focus-visible { outline: 2px solid var(--h-cyan); outline-offset: 1px; }
+.info:hover, .info:focus { border-color: var(--nd-text); color: var(--nd-text); }
 .info .tip {
   display: none;
   position: absolute;
-  top: calc(100% + 7px); left: -6px;
+  top: calc(100% + 7px); inset-inline-start: -6px;
   width: max-content; max-width: 280px;
-  background: #05061a;
-  color: var(--text);
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  background: var(--zinc-900);
+  color: var(--zinc-50);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--r-md);
   padding: 8px 10px;
-  font-family: var(--h-font-body);
-  font-size: 12.5px; font-weight: 400; line-height: 1.45;
-  text-align: left; white-space: normal;
+  font-family: var(--font-sans);
+  font-size: 12px; font-weight: 400; line-height: 1.45;
+  text-align: start; white-space: normal;
   z-index: 50;
-  box-shadow: 0 8px 24px rgba(0,0,0,.45);
-  pointer-events: none;
+  box-shadow: 0 8px 24px rgba(0,0,0,.35);
 }
 .info:hover .tip, .info:focus .tip { display: block; }
+.info.tip-up .tip { top: auto; bottom: calc(100% + 7px); }
 
-/* ---- actions ---- */
+/* ---- Footer Actions ---- */
 .actions {
   flex: 0 0 auto;
   display: flex; align-items: center; justify-content: space-between;
-  gap: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+  gap: 16px; padding-top: 12px;
+  border-top: 1px solid var(--nd-border);
 }
-.summary { color: var(--text-muted); font-size: 13px; }
-/* Левая колонка футера выбора: сводка + чекбокс телеметрии друг под другом. */
-.actions-left { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.telemetry-opt { font-size: 11.5px; }
-.telemetry-opt input { width: 13px; height: 13px; flex: 0 0 auto; }
-.btn {
-  font-family: var(--h-font-head); font-weight: 600; font-size: 15px;
-  border: none; border-radius: var(--h-r-pill);
-  padding: 11px 28px; color: #fff; cursor: pointer;
-  transition: transform .05s, box-shadow .15s, background .15s;
-}
-.btn-primary { background: var(--h-primary); box-shadow: 0 8px 24px rgba(45,47,232,.4); }
-.btn-primary:hover { background: var(--h-primary-hover); }
-.btn-primary:active { transform: translateY(1px); }
-.btn:disabled { background: var(--border-strong); box-shadow: none; cursor: not-allowed; }
+.summary { color: var(--nd-text-muted); font-size: 12.5px; }
+.actions-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.telemetry-opt { font-size: 11.5px; color: var(--nd-text-muted); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.telemetry-opt input { width: 13px; height: 13px; flex: 0 0 auto; accent-color: var(--nd-accent); }
+.actions-right { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 
-/* ---- progress ---- */
-.progress-layout {
-  flex: 1 1 auto; display: grid;
-  grid-template-columns: 280px 1fr; gap: 18px;
-  min-height: 0; margin-bottom: 8px;
+/* ---- Monochrome Buttons ---- */
+.btn {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 13.5px;
+  border-radius: var(--r-md);
+  padding: 8px 20px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all .14s ease;
 }
+.btn-primary {
+  background: var(--nd-accent);
+  color: var(--nd-accent-fg);
+  border-color: var(--nd-accent);
+  box-shadow: var(--nd-shadow-card);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--nd-accent-hover);
+  border-color: var(--nd-accent-hover);
+}
+.btn-primary:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled {
+  background: var(--nd-surface-soft);
+  color: var(--nd-text-subtle);
+  border-color: var(--nd-border);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.btn-sm {
+  font-family: var(--font-sans); font-size: 12px; font-weight: 500;
+  background: var(--nd-surface); color: var(--nd-text);
+  border: 1px solid var(--nd-border-strong);
+  border-radius: var(--r-md); padding: 6px 12px;
+  cursor: pointer; transition: all .14s ease;
+}
+.btn-sm:hover:not(:disabled) {
+  background: var(--nd-surface-hover);
+  border-color: var(--nd-text-muted);
+}
+.btn-sm.primary {
+  background: var(--nd-accent);
+  color: var(--nd-accent-fg);
+  border-color: var(--nd-accent);
+}
+.btn-sm.primary:hover:not(:disabled) { background: var(--nd-accent-hover); }
+.btn-sm:disabled { opacity: .45; cursor: not-allowed; }
+
+.btn-danger-outline {
+  border-color: var(--status-err-border); color: var(--status-err); background: transparent;
+}
+.btn-danger-outline:hover:not(:disabled) {
+  background: var(--status-err-bg); border-color: var(--status-err);
+}
+.btn-danger {
+  background: var(--status-err); color: #fff; border: 1px solid var(--status-err);
+  padding: 8px 16px; border-radius: var(--r-md); font-weight: 600; cursor: pointer;
+}
+.btn-danger:hover:not(:disabled) { background: #DC2626; }
+.btn-danger:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ---- Progress View & Layout ---- */
+.progress-layout {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(190px, 220px) minmax(240px, 1fr) minmax(265px, 300px);
+  gap: 12px;
+  min-height: 0;
+  margin-bottom: 8px;
+  transition: grid-template-columns 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.progress-layout.copilot-collapsed {
+  grid-template-columns: minmax(190px, 220px) minmax(240px, 1fr) 44px;
+}
+
+.progress-bot {
+  flex: 0 0 auto;
+  background: var(--nd-surface-soft);
+  border: 1px solid var(--nd-border);
+  border-radius: var(--r-md);
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--nd-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* Step List */
 .step-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
 .step {
   display: flex; align-items: center; gap: 10px;
-  padding: 9px 12px; border-radius: var(--h-r-md);
-  border: 1px solid var(--border); background: var(--surface);
-  margin-bottom: 7px; font-size: 14px;
+  padding: 8px 11px; border-radius: var(--r-md);
+  border: 1px solid var(--nd-border);
+  background: var(--nd-surface);
+  margin-bottom: 5px; font-size: 12.5px; color: var(--nd-text);
 }
 .step .dot {
-  width: 16px; height: 16px; border-radius: 50%;
-  border: 2px solid var(--border-strong); flex: 0 0 auto;
+  width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid var(--nd-border-strong); flex: 0 0 auto;
 }
-.step.running .dot { border-color: var(--h-cyan); border-top-color: transparent; animation: spin .8s linear infinite; }
-.step.done .dot { background: var(--h-green); border-color: var(--h-green); }
-.step.error .dot { background: var(--h-red); border-color: var(--h-red); }
+.step.running .dot {
+  border-color: var(--nd-accent); border-top-color: transparent;
+  animation: spin .8s linear infinite;
+}
+.step.done .dot { background: var(--status-ok); border-color: var(--status-ok); }
+.step.error .dot { background: var(--status-err); border-color: var(--status-err); }
+.step.error-net .dot { background: var(--status-warn); border-color: var(--status-warn); }
 @keyframes spin { to { transform: rotate(360deg); } }
-.step.running { border-color: var(--h-cyan); }
-.step.error { border-color: var(--h-red); }
-/* Сетевой обрыв докачки (lite): ОРАНЖЕВЫЙ «проверь интернет», не красный провал. */
-.step.error-net .dot { background: #e8963a; border-color: #e8963a; }
-.step.error-net { border-color: #e8963a; }
-/* Inline-«Повторить» на шаге с оборванной докачкой. */
-.step .step-retry { margin-left: auto; flex: 0 0 auto; padding: 3px 10px; font-size: 11.5px; }
-.step .step-retry:disabled { opacity: .5; cursor: default; }
+.step.running { border-color: var(--nd-accent); font-weight: 550; }
+.step.error { border-color: var(--status-err-border); }
+.step.error-net { border-color: var(--status-warn-border); }
+.step .step-retry { margin-inline-start: auto; flex: 0 0 auto; padding: 2px 8px; font-size: 11px; }
 
+/* Hairline Progress Bar */
+.run-progress { margin-bottom: 10px; }
+.run-progress__bar {
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--nd-border);
+  overflow: hidden;
+}
+.run-progress__fill {
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--nd-accent);
+  transition: width .25s ease;
+}
+.run-progress__label { font-family: var(--font-mono); font-size: 11px; color: var(--nd-text-muted); margin-top: 4px; text-align: end; }
+
+/* Terminal Log View (Always High-Contrast Dark Developer Console) */
 .log-wrap {
   display: flex; flex-direction: column; min-height: 0;
-  background: #05061a; border: 1px solid var(--border); border-radius: var(--h-r-md);
+  background: #09090B;
+  border: 1px solid var(--nd-border-strong);
+  border-radius: var(--r-lg);
   overflow: hidden;
 }
 .log-head {
-  font-family: var(--h-font-mono); font-size: 11px; letter-spacing: .1em;
-  text-transform: uppercase; color: var(--text-subtle);
-  padding: 8px 12px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .08em;
+  text-transform: uppercase; color: #A1A1AA;
+  padding: 7px 12px;
+  background: #121215;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.live-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: #10B981;
+  display: inline-block;
 }
 .log {
   flex: 1 1 auto; margin: 0; padding: 10px 12px;
-  font-family: var(--h-font-mono); font-size: 12px; line-height: 1.5;
-  color: #c7d2e9; overflow-y: auto; white-space: pre-wrap; word-break: break-word;
-  -webkit-user-select: text;
-  user-select: text;
+  font-family: var(--font-mono); font-size: 11.5px; line-height: 1.5;
+  color: #D4D4D8;
+  overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+  -webkit-user-select: text; user-select: text;
+  direction: ltr !important; text-align: left !important;
 }
 
-/* ---- next-steps (финальный экран «что дальше») ---- */
-.next-steps { flex: 0 0 auto; overflow-y: auto; max-height: 46vh; padding: 4px 2px 0; }
-.ns-title { font-family: var(--h-font-head); font-weight: 700; font-size: 18px; margin-bottom: 8px; }
-.ns-steps { margin: 0 0 10px; padding-left: 20px; font-size: 14px; line-height: 1.6; }
-.ns-steps code { font-family: var(--h-font-mono); font-size: 12px; background: var(--surface-2); padding: 1px 6px; border-radius: 5px; color: var(--h-cyan); }
-.ns-fail { background: rgba(249,93,81,.12); border: 1px solid rgba(249,93,81,.35); border-radius: var(--h-r-md); padding: 9px 12px; margin-bottom: 10px; font-size: 13px; }
-/* Нейтральная заметка (осознанный пропуск «не входит в сборку» — это НЕ ошибка). */
-.ns-note { background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--h-r-md); padding: 9px 12px; margin-bottom: 10px; font-size: 13px; color: var(--text-muted); }
-.ns-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-.btn-sm { font-family: var(--h-font-body); font-size: 13px; font-weight: 600; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: var(--h-r-pill); padding: 8px 16px; cursor: pointer; transition: border-color .15s, background .15s; }
-.btn-sm:hover { border-color: var(--h-primary); background: var(--surface-2); }
-.btn-sm.primary { background: var(--h-primary); border-color: var(--h-primary); color: #fff; }
-.btn-sm.primary:hover { background: var(--h-primary-hover); }
-/* Главная кнопка финального экрана («Открыть VS Code») — крупнее и с тенью,
-   чтобы взгляд новичка падал на неё первой. */
-.btn-sm.ns-main {
-  font-family: var(--h-font-head); font-weight: 700; font-size: 14.5px;
-  padding: 10px 24px;
-  box-shadow: 0 8px 24px rgba(45,47,232,.4);
+/* ==========================================================================
+   Docked Interactive Nika Copilot Panel
+   ========================================================================== */
+.docked-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--nd-surface);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--nd-border);
+  box-shadow: var(--nd-shadow-card);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  height: 100%;
+  min-height: 0;
+  transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.btn-sm.ns-main:active { transform: translateY(1px); }
 
-/* ---- CTA-карточка бота академии (финальный экран) ---- */
-.ns-bot {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 12px 14px;
-  background: linear-gradient(135deg, rgba(41,169,255,.14), rgba(45,47,232,.14));
-  border: 1px solid rgba(41,169,255,.45);
-  border-radius: var(--h-r-lg);
-  padding: 12px 16px;
-  margin: 0 0 10px;
+.copilot-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--nd-border);
+  background: var(--nd-surface-soft);
 }
-.ns-bot-icon {
-  flex: 0 0 auto; width: 40px; height: 40px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--h-cyan), var(--h-primary));
-  display: grid; place-items: center;
-  box-shadow: 0 6px 18px rgba(41,169,255,.35);
-}
-.ns-bot-icon svg { display: block; }
-.ns-bot-body { flex: 1 1 auto; min-width: 200px; }
-.ns-bot-title { font-family: var(--h-font-head); font-weight: 700; font-size: 14.5px; }
-.ns-bot-text { color: var(--text-muted); font-size: 12.5px; margin-top: 1px; line-height: 1.45; }
-.ns-bot-btn {
-  flex: 0 0 auto;
-  font-family: var(--h-font-head); font-weight: 700; font-size: 14px;
-  border: none; border-radius: var(--h-r-pill);
-  padding: 11px 22px; color: #fff; cursor: pointer;
-  background: linear-gradient(135deg, var(--h-cyan), var(--h-primary));
-  box-shadow: 0 8px 24px rgba(41,169,255,.4);
-  transition: transform .05s, box-shadow .15s, filter .15s;
-}
-.ns-bot-btn:hover { filter: brightness(1.12); }
-.ns-bot-btn:active { transform: translateY(1px); }
-.ns-auto { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); cursor: pointer; }
-.ns-auto input { width: 15px; height: 15px; }
-
-/* Заметная кнопка «Бот-помощник» на финише — рядом с «Открыть VS Code»,
-   в фирменных цветах бот-CTA (deep-link t.me открывается через data-ext). */
-.btn-sm.ns-bot-main {
-  border: none; color: #fff;
-  font-family: var(--h-font-head); font-weight: 700; font-size: 13.5px;
-  background: linear-gradient(135deg, var(--h-cyan), var(--h-primary));
-  box-shadow: 0 8px 24px rgba(41,169,255,.4);
-}
-.btn-sm.ns-bot-main:hover {
-  background: linear-gradient(135deg, var(--h-cyan), var(--h-primary));
-  border-color: transparent; filter: brightness(1.12);
-}
-.btn-sm.ns-bot-main:active { transform: translateY(1px); }
-
-/* ---- доступ к нейросети (CJM: разблокировка «скачал → Claude заработал») ---- */
-.ns-access { margin: 0 0 12px; }
-.ns-access-title { font-family: var(--h-font-head); font-weight: 700; font-size: 14px; margin-bottom: 8px; }
-.ns-access-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-@media (max-width: 560px) { .ns-access-grid { grid-template-columns: 1fr; } }
-.ns-access-card {
-  border: 1px solid rgba(128,128,128,.28);
-  border-radius: var(--h-r-lg); padding: 12px 14px;
-  display: flex; flex-direction: column; gap: 8px;
-  background: rgba(128,128,128,.06);
-}
-.ns-access-card--hl {
-  border-color: rgba(41,169,255,.55);
-  background: linear-gradient(135deg, rgba(41,169,255,.12), rgba(45,47,232,.12));
-}
-/* Явный вход в курс-симулятор (не авто-открытие) */
-.ns-course {
-  margin: 0 0 12px; padding: 12px 14px;
-  border: 1px solid rgba(204,115,87,.45); border-radius: var(--h-r-lg);
-  background: linear-gradient(135deg, rgba(204,115,87,.10), rgba(41,169,255,.08));
-  display: flex; flex-direction: column; gap: 8px;
-}
-.ns-course-h { font-family: var(--h-font-head); font-weight: 700; font-size: 14px; }
-.ns-course-t { color: var(--text-muted); font-size: 12.5px; line-height: 1.45; }
-.ns-course-steps { margin: 2px 0 4px; padding-left: 18px; font-size: 12.5px; line-height: 1.55; }
-.ns-course-steps li { margin-bottom: 3px; }
-.ns-course button { align-self: flex-start; }
-.ns-course-err { font-size: 12px; color: #d9534f; line-height: 1.4; margin-top: 2px; }
-
-/* Приём ключа Nomad прямо на финишном экране (человек получает ключ в кабинете
-   уже ПОСЛЕ установки — до этого вставлять его было некуда). */
-.ns-key { margin-top: 10px; }
-.ns-key-lbl { display: block; font-size: 12px; color: var(--muted, #6b7280); margin-bottom: 4px; }
-.ns-key-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.ns-key-input {
-  flex: 1 1 190px; min-width: 0; font-size: 12.5px; padding: 5px 8px;
-  border: 1px solid var(--border, #d1d5db); border-radius: 6px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-.ns-key-msg { font-size: 12px; line-height: 1.4; margin-top: 5px; }
-.ns-key-msg.good { color: #1f8b4c; }
-.ns-key-msg.bad { color: #d9534f; }
-/* Спойлер «Ещё инструменты» — второстепенные кнопки прячем от новичка */
-.ns-more { margin: 2px 0 10px; }
-.ns-more > summary { cursor: pointer; font-size: 12.5px; color: var(--text-muted); font-weight: 600; list-style: none; padding: 5px 0; -webkit-user-select: none; user-select: none; }
-.ns-more > summary::-webkit-details-marker { display: none; }
-.ns-more > summary:hover { color: var(--text); }
-.ns-actions-more { margin-top: 6px; }
-.ns-access-h { font-family: var(--h-font-head); font-weight: 700; font-size: 14px; }
-.ns-access-t { color: var(--text-muted); font-size: 12.5px; line-height: 1.45; flex: 1 1 auto; }
-.ns-access-btns { display: flex; flex-wrap: wrap; gap: 8px; }
-.ns-access-btn {
-  font-family: var(--h-font-head); font-weight: 700; font-size: 13px;
-  border: 1px solid rgba(128,128,128,.4); border-radius: var(--h-r-pill);
-  padding: 9px 16px; color: inherit; cursor: pointer;
-  background: rgba(128,128,128,.1);
-  transition: transform .05s, filter .15s;
-}
-.ns-access-btn.primary {
-  border: none; color: #fff;
-  background: linear-gradient(135deg, var(--h-cyan), var(--h-primary));
-  box-shadow: 0 8px 24px rgba(41,169,255,.4);
-}
-.ns-access-btn:hover { filter: brightness(1.1); }
-.ns-access-btn:active { transform: translateY(1px); }
-
-/* ---- skill packs ---- */
-#packs-wrap { margin-top: 6px; transition: opacity .15s; }
-#packs-wrap.disabled { opacity: .4; pointer-events: none; }
-.packs-actions { display: flex; gap: 14px; margin: 0 0 8px 2px; }
-.linkbtn {
-  background: none; border: none; color: var(--h-cyan);
-  font-family: var(--h-font-body); font-size: 12px; cursor: pointer; padding: 0;
-}
-.linkbtn:hover { text-decoration: underline; }
-.packs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.pack-card {
-  display: flex; align-items: flex-start; gap: 10px;
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--h-r-md); padding: 11px 13px; cursor: pointer;
-  transition: border-color .15s, background .15s;
-}
-.pack-card:hover { border-color: var(--border-strong); background: var(--surface-2); }
-.pack-card.checked { border-color: var(--h-primary); background: rgba(45,47,232,.10); }
-.pack-card.checked .checkbox { background: var(--h-primary); border-color: var(--h-primary); }
-.pack-card.checked .checkbox svg { opacity: 1; }
-.pack-emoji { font-size: 18px; line-height: 1.2; flex: 0 0 auto; }
-.pack-body { min-width: 0; }
-.pack-name { font-family: var(--h-font-head); font-weight: 600; font-size: 14px; display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
-.pack-desc { color: var(--text-muted); font-size: 12px; margin-top: 2px; }
-.pack-skills-toggle { margin-top: 6px; display: inline-block; }
-.packs-note { color: var(--text-subtle); font-size: 12px; margin: 10px 2px 4px; }
-
-/* ---- drill-down по скиллам пака (панель под карточкой, во всю ширину) ---- */
-.pack-skills {
-  grid-column: 1 / -1;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--h-r-md);
-  padding: 10px 13px;
-}
-.pack-skills-head {
-  display: flex; align-items: center; gap: 14px;
-  margin-bottom: 8px;
-}
-.pack-skills-count { color: var(--text-muted); font-size: 12px; }
-.pack-skills-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 4px 12px;
-}
-.skill-chip {
+.copilot-brand {
   display: flex; align-items: center; gap: 7px;
-  font-family: var(--h-font-mono); font-size: 12px;
-  color: var(--text-muted);
-  cursor: pointer;
-  min-width: 0;
+  font-family: var(--font-sans); font-size: 12.5px; font-weight: 600;
+  color: var(--nd-text);
 }
-.skill-chip:hover { color: var(--text); }
-.skill-chip input { width: 13px; height: 13px; flex: 0 0 auto; accent-color: var(--h-primary); cursor: pointer; }
-.skill-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 900px) { .packs { grid-template-columns: 1fr; } }
-
-/* ---- preflight warning (мало места на диске) ---- */
-.preflight-warn {
+.copilot-avatar, .copilot-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--status-ok);
+  display: inline-block;
   flex: 0 0 auto;
-  background: rgba(245,213,71,.12);
-  border: 1px solid rgba(245,213,71,.4);
-  border-radius: var(--h-r-md);
-  color: var(--text);
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  font-size: 13px;
-  line-height: 1.5;
 }
-.preflight-warn b { color: var(--h-yellow); }
+.copilot-toggle-btn {
+  background: transparent; border: none;
+  color: var(--nd-text-muted); cursor: pointer;
+  padding: 4px; border-radius: 4px; display: grid; place-items: center;
+  transition: color .14s ease, background .14s ease;
+}
+.copilot-toggle-btn:hover { background: var(--nd-surface-hover); color: var(--nd-text); }
 
-/* ---- verify checklist (финальный экран) ---- */
-.ns-checks {
-  margin: 0 0 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--h-r-md);
-  padding: 10px 14px;
+.copilot-feed {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex; flex-direction: column; gap: 7px;
+  min-height: 0;
 }
-.ns-checks-title {
-  font-family: var(--h-font-mono);
-  font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
-  color: var(--text-subtle);
-  margin-bottom: 7px;
+.copilot-bubble, .copilot-card {
+  font-size: 12px; line-height: 1.45;
+  padding: 8px 10px; border-radius: var(--r-md);
+  background: var(--nd-surface-soft);
+  border: 1px solid var(--nd-border);
+  color: var(--nd-text);
+  -webkit-user-select: text; user-select: text;
 }
-.ns-check-list {
-  list-style: none; margin: 0; padding: 0;
-  display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px;
-  font-size: 13px;
+.copilot-card--user {
+  background: var(--nd-accent);
+  color: var(--nd-accent-fg);
+  border-color: var(--nd-accent);
+  align-self: flex-end;
+  max-width: 92%;
 }
-.ns-check-list li { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ns-check-list li .mark { font-weight: 700; flex: 0 0 auto; }
-.ns-check-list li.ok .mark { color: var(--h-green); }
-.ns-check-list li.fail .mark { color: var(--h-red); }
-@media (max-width: 900px) { .ns-check-list { grid-template-columns: 1fr; } }
+.copilot-card--user .copilot-summary { color: var(--nd-accent-fg); font-weight: 500; margin: 0; }
+.copilot-card--nika {
+  border-color: var(--nd-border-strong);
+}
 
-/* ---- мини-визард ключей (финальный экран) ---- */
-.ns-keys {
-  margin: 0 0 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--h-r-md);
-  padding: 10px 14px;
+.copilot-card-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 3px;
 }
-.ns-keys-title { font-size: 13px; color: var(--text-muted); margin-bottom: 8px; }
-.ns-keys-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-.ns-keys-grid input {
-  font-family: var(--h-font-mono); font-size: 12px;
-  background: var(--bg-soft); color: var(--text);
-  border: 1px solid var(--border-strong); border-radius: var(--h-r-md);
-  padding: 8px 10px; outline: none; min-width: 0;
-  -webkit-user-select: text;
-  user-select: text;
+
+.severity-badge {
+  font-family: var(--font-mono);
+  font-size: 9px; font-weight: 700;
+  padding: 1px 5px; border-radius: 3px;
+  text-transform: uppercase;
 }
-.ns-keys-grid input:focus { border-color: var(--h-primary); }
-.ns-keys-grid input::placeholder { color: var(--text-subtle); }
-.ns-keys-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.ns-keys-status { font-size: 12px; color: var(--text-muted); }
-@media (max-width: 900px) { .ns-keys-grid { grid-template-columns: 1fr; } }
+.severity-info { background: var(--nd-badge-bg); color: var(--nd-text-muted); border: 1px solid var(--nd-border); }
+.severity-warn { background: var(--status-warn-bg); color: var(--status-warn); border: 1px solid var(--status-warn-border); }
+.severity-diagnostic { background: rgba(59, 130, 246, 0.12); color: #2563EB; border: 1px solid rgba(59, 130, 246, 0.25); }
+html[data-nd-theme="dark"] .severity-diagnostic { color: #93C5FD; }
+.severity-fix-ready { background: var(--status-ok-bg); color: var(--status-ok); border: 1px solid var(--status-ok-border); }
+.severity-nika { background: var(--nd-accent); color: var(--nd-accent-fg); }
 
-/* ---- подсказка в блоке ошибок ---- */
-.ns-fail-hint { margin-top: 6px; font-size: 12px; color: var(--text-muted); }
+.copilot-summary { font-weight: 600; color: var(--nd-text); margin-bottom: 2px; }
+.copilot-root-cause { color: var(--nd-text-muted); margin-bottom: 4px; font-size: 11.5px; white-space: pre-line; }
+.copilot-memory-hint { font-family: var(--font-mono); font-size: 10px; color: var(--nd-text-subtle); margin-top: 4px; }
 
-/* Флип подсказки вверх у нижней кромки скролл-зоны (ставится из JS). */
-.info.tip-up .tip { top: auto; bottom: calc(100% + 7px); }
+pre.stack-trace {
+  background: #09090B;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #F87171;
+  overflow-x: auto;
+  direction: ltr !important;
+  text-align: left !important;
+  margin: 4px 0 0;
+}
 
-/* Карусель советов на время установки */
+.copilot-pills-dock, .copilot-pills {
+  display: flex; flex-direction: column; gap: 5px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--nd-border);
+  background: var(--nd-surface-soft);
+}
+.copilot-pills-dock:empty { display: none; }
+
+.action-pill, .nika-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--nd-surface);
+  border: 1px solid var(--nd-border-strong);
+  border-radius: var(--r-md);
+  padding: 6px 10px;
+  color: var(--nd-text);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  width: 100%;
+}
+.action-pill:hover:not(:disabled), .nika-pill:hover:not(:disabled) {
+  background: var(--nd-surface-hover);
+  border-color: var(--nd-accent);
+}
+.action-pill:disabled, .nika-pill:disabled { opacity: 0.45; cursor: not-allowed; }
+.action-pill--primary {
+  background: var(--nd-accent);
+  color: var(--nd-accent-fg);
+  border-color: var(--nd-accent);
+  font-weight: 600;
+}
+.action-pill--primary:hover:not(:disabled) {
+  background: var(--nd-accent-hover);
+  color: var(--nd-accent-fg);
+}
+
+/* Interactive Q&A Input & Chips */
+.copilot-qa-dock {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  border-top: 1px solid var(--nd-border);
+  background: var(--nd-surface);
+}
+.copilot-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.copilot-chip {
+  padding: 3px 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--nd-border);
+  background: var(--nd-surface-soft);
+  color: var(--nd-text-muted);
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: all .14s ease;
+}
+.copilot-chip:hover {
+  border-color: var(--nd-border-strong);
+  color: var(--nd-text);
+}
+.copilot-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.copilot-chat-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--nd-border-strong);
+  background: var(--nd-bg);
+  color: var(--nd-text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  outline: none;
+}
+.copilot-chat-input:focus {
+  border-color: var(--nd-accent);
+}
+.copilot-chat-send {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+}
+
+/* Collapsed Copilot View */
+.docked-panel.collapsed .copilot-feed,
+.docked-panel.collapsed .copilot-pills-dock,
+.docked-panel.collapsed .copilot-pills,
+.docked-panel.collapsed .copilot-qa-dock,
+.docked-panel.collapsed .badge,
+.docked-panel.collapsed .copilot-title { display: none; }
+.docked-panel.collapsed .copilot-header { justify-content: center; padding: 10px 4px; }
+
+/* ---- Tips Section ---- */
 .tips {
-  display: flex; align-items: center; gap: 14px;
-  background: var(--surface); border: 1px solid var(--border-strong);
-  border-radius: 12px; padding: 12px 16px; margin-top: 12px;
+  display: flex; align-items: flex-start; gap: 12px;
+  background: var(--nd-surface);
+  border: 1px solid var(--nd-border);
+  border-radius: var(--r-lg);
+  padding: 8px 14px; margin-top: 6px;
 }
-.tips-mascot { height: 52px; width: auto; flex: 0 0 auto; filter: drop-shadow(0 3px 8px rgba(0,0,0,.35)); }
 .tips-label {
-  font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
-  color: var(--text-subtle); margin-bottom: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--nd-text-subtle); margin-bottom: 2px;
 }
-.tips-text { font-size: 13.5px; line-height: 1.5; color: var(--text); }
+.tips-text { font-size: 12px; line-height: 1.45; color: var(--nd-text-muted); }
 .tips-text code, .tips-text kbd {
-  font-family: var(--h-font-mono); font-size: 12px;
-  background: var(--surface-2); border: 1px solid var(--border-strong);
-  border-radius: 5px; padding: 1px 5px;
-}
-.tips-in { animation: tipsIn .45s ease; }
-@keyframes tipsIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-
-/* Омлетон интерактивный: клик → прыжок + смена позы */
-.mascot, .tips-mascot { cursor: pointer; }
-.mascot.jump, .tips-mascot.jump { animation: mascotJump .5s ease; }
-@keyframes mascotJump {
-  0% { transform: translateY(0); }
-  30% { transform: translateY(-14px) rotate(-6deg); }
-  55% { transform: translateY(0) rotate(3deg); }
-  78% { transform: translateY(-5px); }
-  100% { transform: translateY(0); }
+  font-family: var(--font-mono); font-size: 11px;
+  background: var(--nd-surface-soft); border: 1px solid var(--nd-border);
+  border-radius: 4px; padding: 1px 4px; color: var(--nd-text);
 }
 
-/* ---- welcome (первый экран: что это, зачем, как пройдёт установка) ---- */
-.wc { max-width: 720px; margin: 0 auto; padding: 4px 2px 8px; }
+/* ---- Welcome View ---- */
+.wc { max-width: 720px; margin: 0 auto; padding: 2px 2px 8px; }
 .wc-headline {
-  font-family: var(--h-font-head);
-  font-weight: 800; letter-spacing: -0.02em;
-  font-size: 27px; line-height: 1.2;
-  margin: 4px 0 12px;
+  font-family: var(--font-sans);
+  font-weight: 700; letter-spacing: -0.025em;
+  font-size: 22px; line-height: 1.25;
+  margin: 2px 0 8px;
+  color: var(--nd-text);
 }
 .wc-sub {
-  font-size: 16px; line-height: 1.6;
-  color: var(--text-muted);
-  margin: 0 0 22px;
+  font-size: 14px; line-height: 1.55;
+  color: var(--nd-text-muted); margin: 0 0 16px;
 }
-.wc-sub b { color: var(--text); font-weight: 600; }
+.wc-sub b { color: var(--nd-text); font-weight: 600; }
 
-.wc-steps { margin: 0 0 18px; }
+.wc-steps { margin: 0 0 14px; }
 .wc-steps-title {
-  font-family: var(--h-font-mono);
-  font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
-  color: var(--text-subtle);
-  margin: 0 0 10px 2px;
+  font-family: var(--font-mono);
+  font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--nd-text-subtle); margin: 0 0 8px;
+  margin-inline-start: 2px;
 }
-.wc-flow { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.wc-flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .wc-step {
-  display: flex; align-items: flex-start; gap: 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--h-r-md);
-  padding: 14px 16px;
+  display: flex; align-items: flex-start; gap: 10px;
+  background: var(--nd-surface);
+  border: 1px solid var(--nd-border);
+  box-shadow: var(--nd-shadow-card);
+  border-radius: var(--r-lg);
+  padding: 10px 12px;
 }
-.wc-step-ico {
+.wc-step-num, .wc-step-ico {
   flex: 0 0 auto;
-  width: 42px; height: 42px; border-radius: 12px;
+  width: 28px; height: 28px; border-radius: var(--r-sm);
   display: grid; place-items: center;
-  font-size: 22px; line-height: 1;
-  background: linear-gradient(135deg, rgba(45,47,232,.18), rgba(41,169,255,.18));
-  border: 1px solid var(--border-strong);
+  font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+  background: var(--nd-surface-soft);
+  border: 1px solid var(--nd-border);
+  color: var(--nd-text-muted);
 }
 .wc-step-body { min-width: 0; }
 .wc-step-h {
-  font-family: var(--h-font-head);
-  font-weight: 700; font-size: 16px;
-  margin-bottom: 3px;
+  font-family: var(--font-sans); font-weight: 600; font-size: 13.5px;
+  margin-bottom: 2px; color: var(--nd-text);
 }
-.wc-step-t { color: var(--text-muted); font-size: 14px; line-height: 1.5; }
-.wc-step-t b { color: var(--text); font-weight: 600; }
+.wc-step-t { color: var(--nd-text-muted); font-size: 12px; line-height: 1.45; }
+.wc-step-t b { color: var(--nd-text); font-weight: 600; }
+
+.wc-need {
+  background: var(--nd-surface);
+  border: 1px solid var(--nd-border);
+  border-radius: var(--r-lg);
+  padding: 11px 14px; margin: 0 0 10px;
+  font-size: 12.5px; line-height: 1.5; color: var(--nd-text-muted);
+}
+.wc-need-title { font-family: var(--font-sans); font-weight: 600; font-size: 13px; margin-bottom: 5px; color: var(--nd-text); }
+.wc-need-list { margin: 0; padding-inline-start: 18px; }
+.wc-need-list li { margin: 4px 0; color: var(--nd-text-muted); }
+.wc-need-list li b { color: var(--nd-text); font-weight: 600; }
 
 .wc-trust {
   display: flex; align-items: flex-start; gap: 10px;
-  background: linear-gradient(135deg, rgba(98,197,132,.10), rgba(41,169,255,.08));
-  border: 1px solid rgba(98,197,132,.32);
-  border-radius: var(--h-r-md);
-  padding: 12px 15px;
-  font-size: 14px; line-height: 1.55; color: var(--text);
+  background: var(--status-ok-bg);
+  border: 1px solid var(--status-ok-border);
+  border-radius: var(--r-lg);
+  padding: 9px 12px;
+  font-size: 12.5px; line-height: 1.5; color: var(--nd-text);
 }
-.wc-trust-ico { font-size: 16px; line-height: 1.4; flex: 0 0 auto; }
+.wc-trust-ico { color: var(--status-ok); font-size: 13px; font-weight: 700; line-height: 1.4; flex: 0 0 auto; }
 .wc-trust-text { flex: 1 1 auto; }
-.wc-trust .linkbtn { font-size: 14px; font-weight: 600; margin-left: 4px; white-space: nowrap; }
+.wc-trust .linkbtn { font-size: 12.5px; font-weight: 600; margin-inline-start: 6px; color: var(--nd-text); }
 
-/* Приветственный футер: подпись слева, крупная CTA справа. */
-.wc-foot .summary { font-size: 13.5px; }
-.wc-foot .btn-primary { font-size: 16px; padding: 12px 32px; }
+/* ---- Skill Pack Cards ---- */
+#packs-wrap { margin-top: 8px; transition: opacity .15s; }
+#packs-wrap.disabled { opacity: .4; pointer-events: none; }
+.packs-actions { display: flex; gap: 14px; margin: 0 0 8px; margin-inline-start: 2px; }
+.packs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pack-card {
+  display: flex; align-items: flex-start; gap: 10px;
+  background: var(--nd-surface);
+  border: 1px solid var(--nd-border);
+  box-shadow: var(--nd-shadow-card);
+  border-radius: var(--r-lg);
+  padding: 10px 12px; cursor: pointer;
+  transition: all .14s ease;
+}
+.pack-card:hover { border-color: var(--nd-border-strong); background: var(--nd-surface-hover); }
+.pack-card.checked { border-color: var(--nd-checked-border); background: var(--nd-checked-bg); }
+.pack-body { min-width: 0; flex: 1 1 auto; }
+.pack-name { font-family: var(--font-sans); font-weight: 600; font-size: 13px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; color: var(--nd-text); }
+.pack-desc { color: var(--nd-text-muted); font-size: 11.5px; margin-top: 2px; }
+.pack-skills-toggle { margin-top: 4px; display: inline-block; }
+.packs-note { color: var(--nd-text-subtle); font-size: 11.5px; margin: 8px 2px 4px; }
 
-@media (max-width: 560px) {
-  .wc-headline { font-size: 23px; }
-  .wc-sub { font-size: 15px; }
-  .wc-foot { flex-direction: column; align-items: stretch; gap: 10px; }
-  .wc-foot .btn-primary { width: 100%; }
+.pack-skills {
+  grid-column: 1 / -1;
+  background: var(--nd-surface-soft);
+  border: 1px solid var(--nd-border);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+}
+.pack-skills-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.pack-skills-count { color: var(--nd-text-muted); font-size: 11.5px; }
+.pack-skills-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 10px;
+}
+.skill-chip {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--font-mono); font-size: 11px;
+  color: var(--nd-text-muted); cursor: pointer; min-width: 0;
+}
+.skill-chip:hover { color: var(--nd-text); }
+.skill-chip input { width: 12px; height: 12px; accent-color: var(--nd-accent); cursor: pointer; }
+.skill-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- Next Steps Final Screen & Verification Grid ---- */
+.next-steps { flex: 0 0 auto; overflow-y: auto; max-height: 46vh; padding: 4px 2px 0; }
+
+/* Finish screen in the default 920x720 window (904x681 of content). While «Что дальше» is
+   shown, the «steps / log / Nika» row used to collapse to about 100 px and the Nika chat input
+   was cut off by the overflow: hidden of the panel, exactly when a question is most likely.
+   The row keeps a fixed, usable height; «Что дальше» takes whatever is left and scrolls inside. */
+#view-progress:has(#next-steps:not(.hidden)) .progress-layout {
+  flex: 0 0 auto;
+  min-height: 190px;
+  max-height: 220px;
+  height: 220px;
+}
+#view-progress:has(#next-steps:not(.hidden)) .next-steps {
+  flex: 1 1 auto;
+  max-height: none;
+  min-height: 180px;
+  overflow-y: auto;
+}
+#view-progress:has(#next-steps:not(.hidden)) .docked-panel .copilot-header { padding: 5px 10px; }
+#view-progress:has(#next-steps:not(.hidden)) .docked-panel .copilot-feed {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 6px 8px;
+  gap: 5px;
+}
+#view-progress:has(#next-steps:not(.hidden)) .docked-panel .copilot-pills-dock {
+  flex: 0 0 auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  padding: 5px 8px;
+}
+#view-progress:has(#next-steps:not(.hidden)) .docked-panel .action-pill {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  padding: 4px 8px;
+}
+#view-progress:has(#next-steps:not(.hidden)) .docked-panel .copilot-qa-dock {
+  flex: 0 0 auto;
+  padding: 6px 8px;
+}
+#view-progress:has(#next-steps:not(.hidden)) .docked-panel .copilot-quick-chips { margin-bottom: 4px; }
+#view-progress:has(#next-steps:not(.hidden)) #copilot-chat-form { flex: 0 0 auto; }
+/* Minimum window (820x600): the row gets shorter and the quick-question chips give their
+   place to the input, so the question can still be typed. */
+@media (max-height: 640px) {
+  #view-progress:has(#next-steps:not(.hidden)) .progress-layout {
+    min-height: 150px;
+    max-height: 170px;
+    height: 170px;
+  }
+  #view-progress:has(#next-steps:not(.hidden)) .next-steps { min-height: 130px; }
+  #view-progress:has(#next-steps:not(.hidden)) .docked-panel .copilot-quick-chips { display: none; }
+}
+.ns-title { font-family: var(--font-sans); font-weight: 700; font-size: 16px; margin-bottom: 8px; color: var(--nd-text); }
+.ns-steps { margin: 0 0 10px; padding-inline-start: 20px; font-size: 13px; line-height: 1.55; color: var(--nd-text-muted); }
+.ns-steps code { font-family: var(--font-mono); font-size: 11.5px; background: var(--nd-surface-soft); border: 1px solid var(--nd-border); padding: 1px 6px; border-radius: 4px; color: var(--nd-text); }
+.ns-fail { background: var(--status-err-bg); border: 1px solid var(--status-err-border); border-radius: var(--r-md); padding: 8px 12px; margin-bottom: 10px; font-size: 12px; color: var(--nd-text); }
+.ns-note { background: var(--nd-surface-soft); border: 1px solid var(--nd-border); border-radius: var(--r-md); padding: 8px 12px; margin-bottom: 10px; font-size: 12px; color: var(--nd-text-muted); }
+.ns-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+
+.ns-checks {
+  background: var(--nd-surface);
+  border: 1px solid var(--nd-border);
+  border-radius: var(--r-md);
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+.ns-check-list {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 12px;
+  font-size: 12px;
+}
+.ns-check-list li.has-why {
+  grid-column: 1 / -1;
+  padding: 5px 8px;
+  border-radius: var(--r-sm);
+  background: var(--status-err-bg);
+  border: 1px solid var(--status-err-border);
+}
+.ns-check-why {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--nd-text-muted);
 }
 
-/* ---- help-row на экране выбора (Что скачается / Что дальше) ---- */
-.help-row { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 12px; }
-.help-row .linkbtn { font-size: 13px; font-weight: 600; }
+/* ---- What-Installs & Generic Modals ---- */
+.wi-lead { margin: 0 0 8px; font-size: 12.5px; color: var(--nd-text-muted); }
+.wi-list { margin: 8px 0 0; padding-inline-start: 18px; max-height: 46vh; overflow-y: auto; }
+.wi-list li { margin-bottom: 8px; }
+.wi-name { font-weight: 600; color: var(--nd-text); font-size: 12.5px; }
+.wi-size { font-family: var(--font-mono); font-size: 11px; color: var(--nd-text-subtle); font-weight: 400; }
+.wi-desc { font-size: 12px; color: var(--nd-text-muted); }
 
-/* ---- модальные окна (App-Translocation стоп + инфо-попапы) ---- */
 .modal-overlay {
   position: fixed; inset: 0; z-index: 200;
   display: flex; align-items: center; justify-content: center;
   padding: 24px;
-  background: rgba(2, 3, 18, .72);
-  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
-  animation: modalFade .18s ease;
+  background: var(--nd-overlay);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
-@keyframes modalFade { from { opacity: 0; } to { opacity: 1; } }
 .modal-card {
-  width: 100%; max-width: 480px; max-height: calc(100vh - 60px);
+  width: 100%; max-width: 520px; max-height: calc(100vh - 60px);
   overflow-y: auto;
-  background: var(--surface); color: var(--text);
-  border: 1px solid var(--border-strong); border-radius: var(--h-r-lg);
-  padding: 26px 26px 22px; text-align: center;
-  box-shadow: 0 24px 64px rgba(0,0,0,.55);
+  background: var(--nd-surface);
+  color: var(--nd-text);
+  border: 1px solid var(--nd-border-strong);
+  border-radius: var(--r-xl);
+  padding: 22px; text-align: start;
+  box-shadow: var(--nd-shadow-modal);
 }
-.modal-emoji { font-size: 40px; line-height: 1; margin-bottom: 10px; }
-.modal-title {
-  font-family: var(--h-font-head); font-weight: 700; font-size: 20px;
-  margin: 0 0 12px;
+html[data-nd-theme="dark"] .modal-card { background: var(--zinc-900); }
+.modal-title { font-family: var(--font-sans); font-weight: 700; font-size: 17px; margin: 0 0 10px; color: var(--nd-text); }
+.modal-body { color: var(--nd-text-muted); font-size: 13px; line-height: 1.5; text-align: start; }
+.modal-body p { margin: 0 0 8px; }
+.modal-body b { color: var(--nd-text); }
+.modal-actions { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; }
+.modal-actions-split { justify-content: flex-end; gap: 8px; }
+
+.uninstall-all-opt {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin-top: 10px; padding: 10px;
+  background: var(--nd-surface-soft);
+  border: 1px solid var(--nd-border);
+  border-radius: var(--r-md); cursor: pointer; font-size: 12px; color: var(--nd-text-muted);
 }
-.modal-body { color: var(--text-muted); font-size: 14px; line-height: 1.55; text-align: left; }
-.modal-body p { margin: 0 0 10px; }
-.modal-body b { color: var(--text); }
-.modal-actions { margin-top: 18px; display: flex; justify-content: center; }
+.uninstall-all-opt input { margin-top: 2px; flex: 0 0 auto; accent-color: var(--nd-accent); }
+.uninstall-all-status { margin-top: 8px; font-size: 12px; color: var(--nd-text-muted); }
 
-/* «Что скачается» — список компонентов из components.json */
-.wi-lead { color: var(--text-muted); font-size: 13px; margin: 0 0 14px; }
-.wi-list { list-style: none; margin: 0; padding: 0; text-align: left; }
-.wi-list li { padding: 9px 0; border-top: 1px solid var(--border); }
-.wi-list li:first-child { border-top: none; }
-.wi-name { font-family: var(--h-font-head); font-weight: 600; font-size: 14px; color: var(--text); }
-.wi-size { font-family: var(--h-font-body); font-weight: 500; font-size: 12px; color: var(--text-subtle); margin-left: 6px; }
-.wi-desc { font-size: 12.5px; color: var(--text-muted); line-height: 1.45; margin-top: 1px; }
-
-/* ---- встроенный просмотр памятки «Что дальше» (Shadow DOM-оверлей) ---- */
-/* Каркас: шапка с заголовком/«Открыть в браузере»/крестиком + прокручиваемое тело.
-   Сам контент памятки живёт в shadow root (#memo-host) со СВОИМИ стилями. */
+/* Memo Shadow DOM Container */
 .memo-overlay { padding: 18px; }
 .memo-card {
   width: 100%; max-width: 880px; height: calc(100vh - 36px);
   display: flex; flex-direction: column; overflow: hidden;
-  background: var(--surface); color: var(--text);
-  border: 1px solid var(--border-strong); border-radius: var(--h-r-lg);
-  box-shadow: 0 24px 64px rgba(0,0,0,.55);
+  background: var(--nd-surface); color: var(--nd-text);
+  border: 1px solid var(--nd-border-strong); border-radius: var(--r-xl);
+  box-shadow: var(--nd-shadow-modal);
 }
+html[data-nd-theme="dark"] .memo-card { background: var(--zinc-900); }
 .memo-head {
-  flex: 0 0 auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 10px 14px; border-bottom: 1px solid var(--border-strong);
+  flex: 0 0 auto; display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; border-bottom: 1px solid var(--nd-border);
 }
-.memo-title {
-  flex: 1 1 auto; min-width: 0;
-  font-family: var(--h-font-head); font-weight: 700; font-size: 15px;
-}
+.memo-title { flex: 1 1 auto; font-family: var(--font-sans); font-weight: 600; font-size: 14px; }
 .memo-close {
-  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px;
-  border: 1px solid var(--border-strong); background: transparent; color: var(--text);
-  font-size: 14px; line-height: 1; cursor: pointer;
+  width: 28px; height: 28px; border-radius: var(--r-sm);
+  border: 1px solid var(--nd-border-strong); background: transparent; color: var(--nd-text-muted);
+  display: grid; place-items: center; cursor: pointer;
 }
-.memo-close:hover { background: rgba(255,255,255,.08); }
+.memo-close:hover { background: var(--nd-surface-hover); color: var(--nd-text); }
 .memo-body { flex: 1 1 auto; overflow: auto; }
-/* Узкое окно: оверлей почти во весь экран, шапка переносится (flex-wrap выше). */
-@media (max-width: 560px) {
-  .memo-overlay { padding: 8px; }
-  .memo-card { height: calc(100vh - 16px); }
-}
 
-/* ---- плашка помощи-бота на экране прогресса/финиша ---- */
-.progress-bot {
+/* ---- Additional Step States, Progress Banner & Complete Finish (.ns-*) Rules ---- */
+.step.warn, .step.partial { border-color: var(--status-warn-border); }
+.step.warn .dot, .step.partial .dot { background: var(--status-warn); border-color: var(--status-warn); }
+.step.skipped { opacity: 0.68; }
+.step.skipped .dot { background: var(--nd-border-strong); border-color: var(--nd-border-strong); }
+.step .step-skip { margin-inline-start: auto; flex: 0 0 auto; padding: 2px 8px; font-size: 11px; }
+.run-progress__fill.warn { background: var(--status-warn); }
+
+.progress-bot-ico { flex: 0 0 auto; font-size: 13px; line-height: 1; }
+.progress-bot-text { flex: 1 1 auto; min-width: 0; line-height: 1.4; }
+.progress-bot-status { font-family: var(--font-mono); font-size: 11px; color: var(--status-ok); margin-inline-start: 4px; }
+.progress-bot-btn { flex: 0 0 auto; white-space: nowrap; }
+
+.ns-warn {
+  background: var(--status-warn-bg);
+  border: 1px solid var(--status-warn-border);
+  border-radius: var(--r-md);
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--nd-text);
+}
+.ns-fail-hint { margin-top: 5px; font-size: 11.5px; color: var(--nd-text-muted); line-height: 1.45; }
+
+.ns-bot {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--nd-surface);
+  border: 1px solid var(--nd-border-strong);
+  box-shadow: var(--nd-shadow-card);
+  border-radius: var(--r-lg);
+  padding: 11px 14px;
+  margin-bottom: 10px;
+}
+.ns-bot-icon {
   flex: 0 0 auto;
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  margin: 0 0 14px; padding: 11px 14px;
-  background: linear-gradient(135deg, rgba(41,169,255,.14), rgba(45,47,232,.14));
-  border: 1px solid var(--border-strong); border-radius: var(--h-r-md);
+  width: 34px; height: 34px;
+  border-radius: var(--r-md);
+  background: var(--nd-accent);
+  color: var(--nd-accent-fg);
+  display: grid; place-items: center;
 }
-.progress-bot-ico { font-size: 18px; line-height: 1; }
-.progress-bot-text { flex: 1 1 220px; font-size: 13px; color: var(--text); font-weight: 600; }
-.progress-bot-btn { flex: 0 0 auto; }
+html[data-nd-theme="dark"] .ns-bot-icon svg path { fill: #09090B; }
+.ns-bot-body { flex: 1 1 auto; min-width: 0; }
+.ns-bot-title { font-family: var(--font-sans); font-weight: 600; font-size: 13px; color: var(--nd-text); margin-bottom: 2px; }
+.ns-bot-text { font-size: 12px; line-height: 1.45; color: var(--nd-text-muted); }
+.ns-bot-btn {
+  flex: 0 0 auto;
+  background: var(--nd-accent);
+  color: var(--nd-accent-fg);
+  border: 1px solid var(--nd-accent);
+  border-radius: var(--r-md);
+  padding: 7px 12px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .14s ease;
+}
+.ns-bot-btn:hover { background: var(--nd-accent-hover); }
 
-/* Общий прогресс прогона (просьба пользователей: видеть, что процесс идёт).
-   Проценты настоящие — доля завершённых компонентов. */
-.run-progress { margin: 10px 0 4px; }
-.run-progress__bar {
-  height: 8px; border-radius: 999px; overflow: hidden;
-  background: rgba(255, 255, 255, .10);
+.ns-access {
+  background: var(--nd-surface);
+  border: 1px solid var(--nd-border);
+  border-radius: var(--r-lg);
+  padding: 11px 13px;
+  margin-bottom: 10px;
 }
-.run-progress__fill {
-  height: 100%; width: 0; border-radius: 999px;
-  background: linear-gradient(90deg, #5CB3FF, #29A9FF);
-  transition: width .35s ease;
+.ns-access-title { font-size: 12px; line-height: 1.45; color: var(--nd-text-muted); margin-bottom: 9px; }
+.ns-access-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.ns-access-card {
+  background: var(--nd-surface-soft);
+  border: 1px solid var(--nd-border);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 6px;
 }
-.run-progress__label { margin-top: 6px; font-size: 13px; color: var(--text-muted); }
+.ns-access-card--hl { border-color: var(--nd-border-strong); background: var(--nd-surface); }
+.ns-access-h { font-family: var(--font-sans); font-weight: 600; font-size: 13px; color: var(--nd-text); }
+.ns-access-t { font-size: 12px; line-height: 1.45; color: var(--nd-text-muted); flex: 1 1 auto; }
+.ns-access-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.ns-access-btn {
+  padding: 5px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--nd-border-strong);
+  background: var(--nd-surface);
+  color: var(--nd-text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .14s ease;
+}
+.ns-access-btn:hover { background: var(--nd-surface-hover); }
+.ns-access-btn.primary {
+  background: var(--nd-accent);
+  color: var(--nd-accent-fg);
+  border-color: var(--nd-accent);
+  font-weight: 600;
+}
+.ns-access-btn.primary:hover { background: var(--nd-accent-hover); }
 
-/* ---- исход шага: жёлтое «есть оговорка, но работать можно» ---- */
-/* partial — код 121 (компонент работает, необязательная часть не встала);
-   warn — не встал НЕОБЯЗАТЕЛЬНЫЙ компонент. Ни то ни другое не красное: красным
-   здесь отмечено только то, без чего Claude Code не заработает. */
-.step.partial .dot, .step.warn .dot { background: var(--h-yellow); border-color: var(--h-yellow); }
-.step.partial, .step.warn { border-color: rgba(245,213,71,.55); }
-/* «Пропустить шаг» — у необязательного шага, который долго молчит. */
-.step .step-skip { margin-left: auto; flex: 0 0 auto; padding: 3px 10px; font-size: 11.5px; }
-.step .step-skip + .step-retry, .step .step-retry + .step-skip { margin-left: 6px; }
-.step .step-skip:disabled { opacity: .5; cursor: default; }
+.ns-key { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--nd-border); }
+.ns-key-lbl { display: block; font-size: 11.5px; color: var(--nd-text-muted); margin-bottom: 5px; }
+.ns-key-lbl code { font-family: var(--font-mono); font-size: 11px; color: var(--nd-text); }
+.ns-key-row { display: flex; gap: 6px; align-items: center; }
+.ns-key-input {
+  flex: 1 1 auto; min-width: 0;
+  padding: 5px 8px; border-radius: var(--r-sm);
+  border: 1px solid var(--nd-border-strong);
+  background: var(--nd-bg); color: var(--nd-text);
+  font-family: var(--font-mono); font-size: 11.5px; outline: none;
+}
+.ns-key-input:focus { border-color: var(--nd-accent); }
+.ns-key-msg { font-size: 11.5px; color: var(--nd-text-muted); margin-top: 4px; }
 
-/* Карточка компонента: одна строка «зачем · платно ли · можно ли снять». */
-.card-brief { color: var(--text); opacity: .82; font-size: 12px; margin-top: 4px; line-height: 1.4; }
+.ns-course {
+  background: var(--nd-surface);
+  border: 1px solid var(--nd-border);
+  border-radius: var(--r-lg);
+  padding: 11px 13px;
+  margin-bottom: 10px;
+}
+.ns-course-h { font-family: var(--font-sans); font-weight: 600; font-size: 13px; color: var(--nd-text); margin-bottom: 4px; }
+.ns-course-t { font-size: 12px; line-height: 1.45; color: var(--nd-text-muted); margin-bottom: 6px; }
+.ns-course-steps { margin: 0 0 8px; padding-inline-start: 18px; font-size: 12px; line-height: 1.5; color: var(--nd-text-muted); }
+.ns-course-steps code { font-family: var(--font-mono); font-size: 11px; background: var(--nd-surface-soft); border: 1px solid var(--nd-border); padding: 1px 5px; border-radius: 4px; color: var(--nd-text); }
+.ns-course-err { margin-top: 6px; font-size: 12px; color: var(--status-err); }
 
-/* Экран выбора: «нужно ≈X ГБ, свободно Y ГБ на C:» (когда места хватает). */
-.disk-line { flex: 0 0 auto; color: var(--text-muted); font-size: 12.5px; margin: 0 0 10px; }
+.ns-checks-title { font-weight: 600; font-size: 12.5px; margin-bottom: 6px; color: var(--nd-text); }
+.ns-check-list li { display: flex; align-items: flex-start; gap: 6px; color: var(--nd-text); line-height: 1.4; }
+.ns-check-list li .mark { font-family: var(--font-mono); font-weight: 700; flex: 0 0 auto; }
+.ns-check-list li.ok .mark { color: var(--status-ok); }
+.ns-check-list li.fail .mark { color: var(--status-err); }
+.ns-check-list li.skip .mark { color: var(--nd-text-subtle); }
 
-/* Приветствие: «Что понадобится» — до установки, а не на финише. */
-.wc-need {
-  background: rgba(245,213,71,.08);
-  border: 1px solid rgba(245,213,71,.35);
-  border-radius: var(--h-r-md);
-  padding: 12px 15px;
-  margin: 0 0 14px;
-  font-size: 14px; line-height: 1.55; color: var(--text);
+.ns-keys {
+  background: var(--nd-surface-soft);
+  border: 1px solid var(--nd-border);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  margin-top: 8px;
 }
-.wc-need-title { font-family: var(--h-font-head); font-weight: 700; font-size: 15px; margin-bottom: 6px; }
-.wc-need-list { margin: 0; padding: 0; list-style: none; }
-.wc-need-list li { margin: 4px 0; color: var(--text-muted); }
-.wc-need-list li b { color: var(--text); font-weight: 600; }
+.ns-keys-title { font-weight: 600; font-size: 12px; color: var(--nd-text); margin-bottom: 6px; }
+.ns-keys-grid { display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 8px; }
+.ns-keys-grid input {
+  width: 100%; padding: 6px 9px;
+  border-radius: var(--r-sm); border: 1px solid var(--nd-border-strong);
+  background: var(--nd-bg); color: var(--nd-text);
+  font-family: var(--font-mono); font-size: 11.5px; outline: none;
+}
+.ns-keys-grid input:focus { border-color: var(--nd-accent); }
+.ns-keys-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ns-keys-status { font-size: 11.5px; color: var(--nd-text-muted); }
 
-/* Финиш: необязательное/частичное — жёлтым, без тревоги. */
-.ns-warn { background: rgba(245,213,71,.10); border: 1px solid rgba(245,213,71,.38); border-radius: var(--h-r-md); padding: 9px 12px; margin-bottom: 10px; font-size: 13px; color: var(--text); line-height: 1.45; }
-/* Финиш: связь с Anthropic из консоли. */
-.ns-net { border: 1px solid var(--border-strong); background: var(--surface-2); border-radius: var(--h-r-md); padding: 9px 12px; margin-bottom: 10px; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
-.ns-net.ok { border-color: rgba(98,197,132,.45); background: rgba(98,197,132,.08); color: var(--text); }
-.ns-net.warn { border-color: rgba(245,213,71,.45); background: rgba(245,213,71,.08); color: var(--text); }
-.ns-net .btn-sm { margin-top: 8px; }
-.ns-net-steps { margin: 6px 0 0 18px; padding: 0; }
-.ns-net-steps li { margin: 2px 0; }
-.ns-net-note { margin-top: 6px; font-size: 12.5px; color: var(--text-muted); }
-.ns-net code, .ns-pack code { font-size: 12px; }
-.ns-pack .btn-sm { margin-left: 6px; }
-/* «Отчёт скопирован» и текст отчёта в окне предпросмотра. */
-.ns-report-status { font-size: 12.5px; color: var(--text-muted); margin: -4px 0 10px; }
-.ns-report-status:empty { display: none; }
-.report-pre { max-height: 46vh; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 11.5px; line-height: 1.45; background: rgba(0,0,0,.25); border: 1px solid var(--border); border-radius: var(--h-r-md); padding: 10px; text-align: left; }
-/* Красная строка чеклиста финиша с пояснением (ярлыки, которые сами не говорят, что делать):
-   строка на всю ширину сетки, под ярлыком — мелкий серый абзац. */
-.ns-check-list li.has-why { grid-column: 1 / -1; align-items: flex-start; }
-.ns-check-why { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; line-height: 1.45; color: var(--text-muted); overflow-wrap: anywhere; }
-/* Футер экрана выбора: «Проверить и починить» рядом с «Установить». */
-.actions-right { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
-.actions-right .btn-sm { padding: 10px 18px; }
-.actions-right .btn-sm:disabled { opacity: .5; cursor: not-allowed; }
-.ns-repair-list { margin: 6px 0 0 18px; padding: 0; }
-.ns-repair-list li { margin: 3px 0; overflow-wrap: anywhere; }
-.ns-repair-more { margin-top: 4px; font-size: 12px; color: var(--text-muted); }
-.progress-bot-status { font-weight: 400; color: var(--text-muted); }
+.ns-net, .ns-pack {
+  background: var(--nd-surface-soft);
+  border: 1px solid var(--nd-border);
+  border-radius: var(--r-md);
+  padding: 7px 11px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--nd-text-muted);
+}
+/* Verdict of the Anthropic reachability probe: green when Claude Code will connect,
+   amber when it will not. The block used to look the same in both cases. */
+.ns-net.ok { border-color: var(--status-ok-border); background: var(--status-ok-bg); color: var(--nd-text); }
+.ns-net.warn { border-color: var(--status-warn-border); background: var(--status-warn-bg); color: var(--nd-text); }
+.ns-net-steps { margin: 6px 0 0; padding-inline-start: 18px; line-height: 1.5; }
+.ns-net-note { margin-top: 6px; font-size: 11.5px; line-height: 1.45; color: var(--nd-text-muted); }
+.ns-net code { font-family: var(--font-mono); font-size: 11px; }
+/* The main action of the finish screen («▶ Открыть VS Code — начать здесь») must be the
+   first thing the eye lands on, not one more small button in the row. */
+.btn-sm.ns-main { font-size: 13.5px; font-weight: 600; padding: 9px 18px; }
+.ns-more {
+  margin-top: 8px;
+  border: 1px solid var(--nd-border);
+  border-radius: var(--r-md);
+  background: var(--nd-surface);
+  padding: 6px 11px;
+  font-size: 12px;
+}
+.ns-more > summary { cursor: pointer; font-weight: 500; color: var(--nd-text-muted); user-select: none; }
+.ns-more > summary:hover { color: var(--nd-text); }
+.ns-actions-more { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ns-auto { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--nd-text-muted); margin-bottom: 8px; cursor: pointer; }
+.ns-auto input { accent-color: var(--nd-accent); cursor: pointer; }
+.ns-report-status { font-size: 12px; color: var(--nd-text-muted); margin: 4px 0 8px; }
+.ns-repair-list { margin: 0 0 10px; padding-inline-start: 18px; font-size: 12.5px; line-height: 1.5; color: var(--nd-text-muted); }
+.ns-repair-more { margin-bottom: 10px; font-size: 12px; color: var(--nd-text-muted); }
 
-/* B11: Пресеты выбора комплектации («Полный комплект» / «Минимум») */
-.preset-bar {
-  display: flex; gap: 8px; flex-wrap: wrap;
-  margin: 0 0 12px;
-}
-.preset-btn {
-  flex: 1 1 220px; padding: 8px 12px;
-  border-radius: var(--h-r-md);
-  border: 1px solid var(--border-strong);
-  background: var(--surface-2); color: var(--text-muted);
-  font-family: var(--h-font-body); font-size: 12.5px; font-weight: 600;
-  cursor: pointer; text-align: left; transition: border-color .15s, background .15s, color .15s;
-}
-.preset-btn:hover { color: var(--text); border-color: rgba(92,179,255,.45); }
-.preset-btn.active {
-  background: rgba(41,169,255,.14);
-  border-color: var(--h-primary); color: var(--text);
+.report-pre {
+  background: #09090B;
+  color: #D4D4D8;
+  border: 1px solid var(--nd-border-strong);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  max-height: 36vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  direction: ltr !important;
+  text-align: left !important;
 }
 
-/* A27: «Удалить всё» и диалог подтверждения */
-.btn-danger-outline {
-  border-color: rgba(255,107,107,.45); color: #ff8585;
-}
-.btn-danger-outline:hover {
-  background: rgba(255,107,107,.12); border-color: #ff8585;
-}
-.btn-danger {
-  background: #d94848; color: #fff; border: 1px solid #e25c5c;
-  padding: 10px 18px; border-radius: var(--h-r-md); font-weight: 600; cursor: pointer;
-}
-.btn-danger:hover { background: #e25c5c; }
-.btn-danger:disabled { opacity: .55; cursor: not-allowed; }
-.uninstall-all-opt {
-  display: flex; align-items: flex-start; gap: 9px;
-  margin-top: 12px; padding: 10px 12px;
-  background: rgba(245,213,71,.08); border: 1px solid rgba(245,213,71,.35);
-  border-radius: var(--h-r-md); cursor: pointer; font-size: 13px; color: var(--text);
-}
-.uninstall-all-opt input { margin-top: 3px; flex: 0 0 auto; accent-color: var(--h-primary); }
-.uninstall-all-status { margin-top: 10px; font-size: 13px; color: var(--text-muted); }
-.modal-actions-split { gap: 10px; }
+/* ==========================================================================
+   Track B (2026-11): Omleton the mascot, one-screen declutter (920x720),
+   finish-clean, «Что дальше» memo overlay.
+   Everything below is additive: without the classes set by app.js (.finish-clean,
+   .ns-clean, .wc-need.open) the screens fall back to the rules above.
+   ========================================================================== */
 
+/* ---- Omleton: motion ---- */
+.tips-mascot { width: 38px; height: 38px; align-self: center; cursor: pointer; -webkit-user-drag: none; transform-origin: 50% 85%; transition: transform .18s cubic-bezier(.3, .7, .3, 1); }
+.mascot:hover, .tips-mascot:hover { transform: translateY(-1px) scale(1.05); }
+.mascot:focus-visible, .tips-mascot:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: 3px; border-radius: var(--r-md); }
+html[data-nd-theme="dark"] .mascot,
+html[data-nd-theme="dark"] .tips-mascot { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)); }
+
+/* Click / Enter / Space: a short hop. The class is set and removed by setupMascots (app.js). */
+.mascot.jump, .tips-mascot.jump { animation: mascotJump .5s cubic-bezier(.3, .7, .3, 1) !important; }
+@keyframes mascotJump {
+  0%   { transform: translateY(0) scale(1, 1); }
+  28%  { transform: translateY(-10px) scale(1.05, .97); }
+  52%  { transform: translateY(0) scale(.96, 1.04); }
+  74%  { transform: translateY(-3px) scale(1.01, .99); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+/* While the run is going the progress mascot «cooks» (a slow bob). On the outcome pose it
+   stops: a finished screen must not fidget. Success gets one celebratory pop. */
+#view-progress .mascot[src$="loading.webp"] { animation: mascotCook 1.8s ease-in-out infinite; }
+@keyframes mascotCook {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-2px) rotate(-2.5deg); }
+}
+#view-progress .mascot[src$="success.webp"] { animation: mascotPop .6s cubic-bezier(.3, .7, .3, 1) 1; }
+@keyframes mascotPop {
+  0%   { transform: scale(.86); }
+  55%  { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot, .tips-mascot, .mascot.jump, .tips-mascot.jump,
+  #view-progress .mascot[src$="loading.webp"], #view-progress .mascot[src$="success.webp"] {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---- Welcome: «Что понадобится» as a compact 2x2 grid, the long text on demand ---- */
+.wc-need-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.wc-need-head .wc-need-title { margin-bottom: 0; }
+.wc-need-toggle { flex: 0 0 auto; font-size: 11.5px; }
+.wc-need-list { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
+.wc-need-list li {
+  margin: 0;
+  position: relative;
+  padding-inline-start: 13px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.wc-need-list li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 1px;
+  top: .62em;
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--nd-border-strong);
+}
+.wc-need.open .wc-need-list li { display: block; overflow: visible; }
+@media (max-width: 700px) { .wc-need-list { grid-template-columns: 1fr; } }
+
+/* ---- Select: laconic cards. One decision line per component («зачем · платно ли · можно ли
+        снять»); the long description stays in «Что попадёт на мой ПК?» and in the «?» tip. ---- */
+.card-desc:has(+ .card-brief) { display: none; }
+.card-brief { color: var(--nd-text-muted); font-size: 12px; margin-top: 2px; }
+/* Skill packs: two lines instead of three — «Выбрать скиллы» moves to the corner of the card. */
+.pack-card { position: relative; }
+.pack-name { padding-inline-end: 118px; }
+.pack-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.pack-skills-toggle { position: absolute; top: 10px; inset-inline-end: 12px; margin-top: 0; font-size: 11.5px; }
+
+/* ---- Finish: «finish-clean» — the screen shows ONE thing: «Что дальше» or the log with Nika ---- */
+.finish-switch {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--nd-border);
+  background: var(--nd-surface);
+}
+.finish-switch-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 22px; padding: 0 11px;
+  border: none; border-radius: var(--r-pill);
+  background: transparent; color: var(--nd-text-muted);
+  font-family: var(--font-sans); font-size: 11.5px; font-weight: 500;
+  white-space: nowrap; cursor: pointer;
+  transition: background .14s ease, color .14s ease;
+}
+.finish-switch-btn:hover { color: var(--nd-text); }
+.finish-switch-btn.active { background: var(--nd-accent); color: var(--nd-accent-fg); font-weight: 600; }
+.finish-switch-btn:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: 2px; }
+/* Amber dot on «Журнал и Ника»: the run ended with problems and Nika has something to say. */
+.finish-switch-dot { display: none; width: 6px; height: 6px; border-radius: 50%; background: var(--status-warn); }
+.finish-switch.has-alert .finish-switch-dot { display: inline-block; }
+
+/* «Что дальше» (default): progress bar, help banner and the steps / log / Nika row step aside. */
+#view-progress.finish-clean:not(.finish-view-log) .run-progress,
+#view-progress.finish-clean:not(.finish-view-log) .progress-bot,
+#view-progress.finish-clean:not(.finish-view-log):has(#next-steps:not(.hidden)) .progress-layout { display: none; }
+#view-progress.finish-clean:has(#next-steps:not(.hidden)) .next-steps { flex: 1 1 auto; max-height: none; min-height: 0; padding-top: 2px; }
+/* «Журнал и Ника»: the row gets the whole screen back, «Что дальше» waits one click away. */
+#view-progress.finish-clean.finish-view-log:has(#next-steps:not(.hidden)) .next-steps { display: none; }
+#view-progress.finish-clean.finish-view-log:has(#next-steps:not(.hidden)) .progress-layout {
+  flex: 1 1 auto;
+  height: auto; min-height: 0; max-height: none;
+}
+
+/* The tidy layout of «Что дальше» (built by hmFinishTidy in app.js from the same nodes):
+   left — the three steps and the main button, right — access and checks, below — folds. */
+.ns-clean { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 2px 18px; align-items: start; }
+.ns-clean-alerts, .ns-clean-extras { grid-column: 1 / -1; }
+.ns-clean-alerts:empty { display: none; }
+.ns-clean-main, .ns-clean-side { min-width: 0; }
+.ns-clean .ns-title { font-size: 15px; margin-bottom: 6px; }
+.ns-clean .ns-steps { margin-bottom: 10px; font-size: 12.5px; line-height: 1.5; }
+.ns-clean .ns-steps li { margin-bottom: 5px; padding-inline-start: 2px; }
+.ns-clean .ns-steps li::marker { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--nd-text-subtle); }
+.ns-clean .ns-steps b { color: var(--nd-text); font-weight: 600; }
+.ns-clean .ns-actions { margin-bottom: 6px; }
+.ns-clean .ns-report-status:empty { display: none; }
+.ns-clean .ns-auto { margin: 0 0 10px; }
+.ns-clean .ns-bot { padding: 8px 11px; margin-bottom: 0; gap: 10px; }
+.ns-clean .ns-bot-icon { width: 28px; height: 28px; }
+.ns-clean .ns-bot-icon svg { width: 16px; height: 16px; }
+.ns-clean .ns-bot-title { margin-bottom: 0; }
+/* The title and the button say it all; the long paragraph lives in the memo. */
+.ns-clean .ns-bot-text { display: none; }
+.ns-clean .ns-access { padding: 9px 11px; margin-bottom: 8px; }
+.ns-clean .ns-access-title { margin-bottom: 6px; }
+.ns-clean .ns-access-grid { grid-template-columns: 1fr; gap: 6px; }
+.ns-clean .ns-access-card { padding: 8px 10px; gap: 4px; }
+.ns-clean .ns-net, .ns-clean .ns-note { margin-bottom: 8px; padding: 6px 10px; }
+.ns-clean .ns-checks { padding: 7px 10px; margin-bottom: 8px; }
+.ns-clean .ns-checks-title { margin-bottom: 4px; font-size: 12px; }
+.ns-clean .ns-check-list { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 3px 10px; font-size: 11.5px; }
+.ns-clean .ns-fail, .ns-clean .ns-warn { margin-bottom: 8px; }
+
+.ns-clean-extras { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; margin-top: 8px; }
+.ns-fold, .ns-clean-extras > .ns-more {
+  flex: 0 1 auto;
+  margin: 0;
+  border: 1px solid var(--nd-border);
+  border-radius: var(--r-md);
+  background: var(--nd-surface);
+  padding: 5px 11px;
+  font-size: 12px;
+}
+.ns-fold > summary, .ns-clean-extras > .ns-more > summary { cursor: pointer; font-weight: 500; color: var(--nd-text-muted); user-select: none; list-style: none; }
+.ns-fold > summary::-webkit-details-marker, .ns-clean-extras > .ns-more > summary::-webkit-details-marker { display: none; }
+.ns-fold > summary:hover, .ns-fold[open] > summary { color: var(--nd-text); }
+.ns-fold[open], .ns-clean-extras > .ns-more[open] { flex: 1 1 100%; order: 5; }
+.ns-fold[open] > summary { margin-bottom: 7px; }
+.ns-fold > .ns-course, .ns-fold > .ns-keys, .ns-fold > .ns-pack {
+  border: none; background: transparent; padding: 0; margin: 0;
+}
+.ns-fold > .ns-keys .ns-keys-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* The pack summary arrives after the render: until it does, its fold is not shown at all. */
+.ns-fold:has(> .ns-pack.hidden) { display: none; }
+@media (max-width: 760px) {
+  .ns-clean { grid-template-columns: 1fr; }
+  .ns-fold > .ns-keys .ns-keys-grid { grid-template-columns: 1fr; }
+}
+
+/* ---- Memo overlay «Что дальше»: chrome follows the UI direction, the document — its own ---- */
+.memo-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.memo-head .btn-sm { flex: 0 0 auto; }
+.memo-body { background: var(--nd-surface-soft); }
+#memo-host { display: block; min-height: 100%; }

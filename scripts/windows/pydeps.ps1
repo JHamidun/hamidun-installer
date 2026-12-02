@@ -1,10 +1,65 @@
 ﻿# Python packages for config tools — Windows
 # Continue (не Stop): нативные команды (python/pip) пишут в stderr → под Stop = NativeCommandError и падение.
 $ErrorActionPreference = 'Continue'
+# UTF-8 для КАЖДОГО запуска Python в этом шаге — первой строкой, до любого python/pip. Раньше режим
+# включался только перед установкой библиотек, а проба версии, установщик и доводка рантайма шли в
+# кодовой странице системы: на русской Windows (cp1251) pip падал с «UnicodeDecodeError: 'charmap'
+# codec can't decode byte 0x98» на чтении файла в UTF-8 (живой случай 27.10.2026).
+$env:PYTHONUTF8 = '1'
+$env:PYTHONIOENCODING = 'utf-8'
+$script:HmSkipOrphanSweep = $true
 . (Join-Path $PSScriptRoot '_verify.ps1')  # Confirm-HmArtifact (fail-closed SHA-256)
 . (Join-Path $PSScriptRoot '_deelev.ps1')  # New-HmSecureStagingDir (Admins-only кэш для онлайн-фолбэка Python)
 . (Join-Path $PSScriptRoot '_userpath.ps1')  # python в PATH пользователя, если команда ведёт в Магазин
 . (Join-Path $PSScriptRoot '_linksafe.ps1')  # Open-HmPinnedDir: папка ms-playwright проверена по цепочке и закреплена на время копирования
+function Protect-HmChildLine([string]$Line) {
+    # Drop the whole credential-bearing line, including quoted or multi-field header values.
+    $Line = $Line -replace '\x1b\[[0-9;]*m', ''
+    if ($Line -match '\b(?:Bearer|Basic)\s+\S|(?:authorization|api[_-]?key|token|secret|passw(?:or)?d)["'']?\s*[:=]|\b(?:sk-|gh[pousr]_|github_pat_|nmd_|AIza|npm_|xox[abprs]-)[\w-]+|[a-z][a-z0-9+.-]*://[^\s/?#]+@') {
+        return '[credential redacted]'
+    }
+    return $Line
+}
+
+$integrity = Get-HmSelfIntegrity -WhoamiExe ([IO.Path]::Combine([Environment]::SystemDirectory, 'whoami.exe'))
+$needsLauncher = (Test-HmAdmin) -or $integrity -notin @('medium', 'low')
+
+function Invoke-HmPythonDirect([string]$Exe, [string[]]$ToolArgs) {
+    if ($needsLauncher) { throw 'Python: прямой запуск с повышенными или неизвестными правами запрещён.' }
+    $global:LASTEXITCODE = 1
+    if ($ToolArgs.Count -eq 1 -and $ToolArgs[0] -eq '--version') {
+        $version = & $Exe @ToolArgs 2>&1
+        if ($LASTEXITCODE -eq 0 -and "$version" -match 'Python \d') { return 0 }
+        return 1
+    }
+    & $Exe @ToolArgs 2>&1 | ForEach-Object { Write-Host (Protect-HmChildLine ([string]$_)) }
+    return $LASTEXITCODE
+}
+
+# The medium-token child sets its own Python encoding above, before its first invocation.
+if ($args.Count -ge 1 -and $args[0] -eq 'hm-python-child') {
+    if ($needsLauncher -or $integrity -ne 'medium' -or $args.Count -lt 3) { exit 210 }
+    $toolArgs = foreach ($arg in $args[2..($args.Count - 1)]) {
+        if (-not $arg.StartsWith('arg=')) { exit 210 }
+        $arg.Substring(4)
+    }
+    exit (Invoke-HmPythonDirect $args[1] $toolArgs)
+}
+function Invoke-HmPython([string]$Exe, [string[]]$ToolArgs) {
+    if (-not $needsLauncher) { return (Invoke-HmPythonDirect $Exe $ToolArgs) }
+    $ps = [IO.Path]::Combine([Environment]::SystemDirectory, 'WindowsPowerShell\v1.0\powershell.exe')
+    # PS 5.1 -File parses switches ending in ':' (pip --only-binary=:all:) as named
+    # parameters with an empty value. Transport each argument as an ordinary string.
+    $encodedArgs = @($ToolArgs | ForEach-Object { 'arg=' + $_ })
+    $childArgs = @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass',
+                   '-File',$PSCommandPath,'hm-python-child',$Exe) + $encodedArgs
+    $r = Invoke-HmAsShellUser -Exe $ps -Arguments $childArgs -Label 'pydeps' -TimeoutSec 1800
+    if ($null -eq $r -or $r.Gate -ne 'medium' -or $null -eq $r.Code -or $r.Code -eq 210) {
+        throw "Python: не подтверждён безопасный запуск от имени пользователя (Gate=$($r.Gate))."
+    }
+    return $r.Code
+}
+
 function Update-Path {
     # SECURITY (#4): PATH для elevated-скрипта — ТОЛЬКО HKLM (Machine) + наши
     # админ-owned фиксированные каталоги. НИКОГДА не читаем HKCU (User) PATH: на чистой
@@ -31,19 +86,18 @@ $DRY = [bool]$env:HM_DRY_RUN
 function Get-Py {
     # Пропускаем Store-заглушку WindowsApps\python.exe (на чистой Win11 она пишет в stderr и роняла шаг).
     foreach ($name in 'python', 'python3') {
-        $c = Get-Command $name -ErrorAction SilentlyContinue
+        $c = Get-Command "$name.exe" -CommandType Application -ErrorAction SilentlyContinue
         if ($c -and $c.Source -notmatch 'WindowsApps') {
-            $v = & $c.Source --version 2>&1
-            if ("$v" -match 'Python \d') { return $c.Source }
+            if ($DRY -or (Invoke-HmPython $c.Source @('--version')) -eq 0) { return $c.Source }
         }
     }
     # Реальный python по известным путям установки (InstallAllUsers=0 → LOCALAPPDATA).
-    foreach ($p in @("$env:LOCALAPPDATA\Programs\Python\Python313\python.exe",
-                     "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe",
+    foreach ($p in @("$env:LOCALAPPDATA\Programs\Python\Python312\python.exe",
+                     "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe",
                      "$env:LOCALAPPDATA\Programs\Python\Python311\python.exe")) {
         if (Test-Path $p) { return $p }
     }
-    $c = Get-Command py -ErrorAction SilentlyContinue
+    $c = Get-Command py.exe -CommandType Application -ErrorAction SilentlyContinue
     if ($c -and $c.Source -notmatch 'WindowsApps') { return $c.Source }
     return $null
 }
@@ -57,7 +111,7 @@ if (-not $py) {
         else { Confirm-HmArtifact $pyInst; Start-Process -FilePath $pyInst -ArgumentList '/quiet','InstallAllUsers=0','PrependPath=1','Include_test=0' -Wait; Update-Path; $py = Get-Py }
     } elseif (Get-Command winget -ErrorAction SilentlyContinue) {
         if ($DRY) { Write-Host "  [dry-run] WOULD: winget install -e --id Python.Python.3.12 --silent" }
-        else { Write-Host "Устанавливаю Python 3.12 через winget..."; winget install -e --id Python.Python.3.12 --silent --accept-package-agreements --accept-source-agreements; Update-Path; $py = Get-Py }
+        else { Write-Host "Устанавливаю Python 3.12 через winget..."; winget install -e --id Python.Python.3.12 --silent --accept-package-agreements --accept-source-agreements 2>&1 | ForEach-Object { Write-Host (Protect-HmChildLine ([string]$_)) }; Update-Path; $py = Get-Py }
     }
     # Онлайн-фолбэк python.org (как в git.ps1). winget-ветка выше недостижима по построению:
     # Update-Path (SECURITY #4) собирает PATH только из Machine + фиксированных каталогов, а
@@ -85,7 +139,7 @@ if (-not $py) {
                 try {
                     $ProgressPreference = 'SilentlyContinue'
                     Invoke-WebRequest -Uri $pyUrl -OutFile $pyDl -UseBasicParsing -TimeoutSec 600
-                } catch { Write-Host "  Не удалось скачать Python с python.org (нет сети?): $($_.Exception.Message)" }
+                } catch { Write-Host "  Не удалось скачать Python с python.org (нет сети?): $(Protect-HmChildLine $_.Exception.Message)" }
                 if (Test-Path -LiteralPath $pyDl) {
                     # Гейт подписи ДО запуска (fail-closed) — зеркало пина PSF Team ID в macos/pydeps.sh:
                     # elevated-запуск неподтверждённого exe недопустим даже из secure-cache.
@@ -143,7 +197,7 @@ if (-not $req) {
 }
 
 Write-Host "Использую Python: $py"
-$wheels = if ($env:HM_VENDOR) { Join-Path $env:HM_VENDOR 'pywheels' } else { '' }
+$wheels =if ($env:HM_VENDOR) { Join-Path $env:HM_VENDOR 'pywheels' } else { '' }
 if ($DRY) {
     if ($wheels -and (Test-Path $wheels)) { Write-Host "  [dry-run] WOULD: pip install --user --no-index --find-links $wheels -r $req" }
     else { Write-Host "  [dry-run] WOULD: pip install --user -r $req (онлайн)" }
@@ -151,23 +205,57 @@ if ($DRY) {
     if ($pwbD -and (Test-Path $pwbD)) { Write-Host "  [dry-run] WOULD: копировать Playwright-браузеры в %LOCALAPPDATA%\ms-playwright" }
     Write-Host "[dry-run] Python-зависимости: ветка выбрана, без изменений."; exit 0
 }
-if ($wheels -and (Test-Path $wheels)) {
-    Write-Host "Ставлю библиотеки из встроенных wheels (офлайн)..."
-    & $py -m pip install --user --no-index --find-links $wheels -r $req
-    if ($LASTEXITCODE -ne 0) {
-        # Провал офлайн-ветки (часть колёс могла не вшиться под эту версию/архитектуру) —
-        # НЕ жёсткий exit 1, а честный онлайн-фолбэк, как в macos/pydeps.sh: --find-links
-        # оставляем, чтобы вшитые колёса всё равно использовались, сеть докачивает только дыры.
-        Write-Host "  ВНИМАНИЕ: офлайн-установка из встроенных wheels не удалась — докачиваю недостающее из PyPI (онлайн)..."
-        & $py -m pip install --user --upgrade pip 2>&1 | Out-Null
-        & $py -m pip install --user --find-links $wheels -r $req
+# Lite inputs live in an admins-only cache. Give the shell user read-only access
+# to copies of the pip inputs, scoped to this install.
+$inputStage = $null
+try {
+    if ($needsLauncher -and $env:HM_REMOTE_CACHE) {
+        $sys = [Environment]::SystemDirectory
+        $data = Join-Path ([IO.Path]::GetPathRoot($sys)) 'ProgramData'
+        $inputStage = New-HmSecureStagingDir -ProgramData $data -Icacls (Join-Path $sys 'icacls.exe') -Elevated $true
+        if (-not $inputStage) { throw 'Python: не удалось подготовить копию пакетов для пользователя.' }
+        $userSid = [Security.Principal.WindowsIdentity]::GetCurrent().User
+        $acl = Get-HmDirAcl -Path $inputStage
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule(
+            $userSid, 'ReadAndExecute', 'ContainerInherit,ObjectInherit', 'None', 'Allow')))
+        Set-HmDirAcl -Path $inputStage -Acl $acl
+        if (Test-HmPathInside $req $env:HM_REMOTE_CACHE) {
+            $copy = Join-Path $inputStage 'requirements.txt'
+            [IO.File]::Copy($req, $copy)
+            $req = $copy
+        }
+        if ((Test-HmPathInside $wheels $env:HM_REMOTE_CACHE) -and (Test-Path -LiteralPath $wheels)) {
+            $copy = Join-Path $inputStage 'pywheels'
+            Copy-Item -LiteralPath $wheels -Destination $copy -Recurse -ErrorAction Stop
+            $wheels = $copy
+        }
     }
-} else {
-    & $py -m pip install --user --upgrade pip 2>&1 | Out-Null
-    Write-Host "Ставлю библиотеки из PyPI (онлайн)..."
-    & $py -m pip install --user -r $req
+    if ($wheels -and (Test-Path $wheels)) {
+        Write-Host "Ставлю библиотеки из встроенных wheels (офлайн)..."
+        $pipCode = Invoke-HmPython $py @('-m','pip','install','--user','--no-index','--find-links',$wheels,'-r',$req)
+        if ($pipCode -ne 0) {
+            # Провал офлайн-ветки (часть колёс могла не вшиться под эту версию/архитектуру) —
+            # НЕ жёсткий exit 1, а честный онлайн-фолбэк, как в macos/pydeps.sh: --find-links
+            # оставляем, чтобы вшитые колёса всё равно использовались, сеть докачивает только дыры.
+            Write-Host "  ВНИМАНИЕ: офлайн-установка из встроенных wheels не удалась — докачиваю недостающее из PyPI (онлайн)..."
+            $null = Invoke-HmPython $py @('-m','pip','install','--user','--upgrade','pip')
+            # Запасная установка — ТОЛЬКО готовые колёса (--only-binary=:all:), исключение одно: pyaes
+            # (зависимость Telethon, у PyPI только исходники, чистый Python). Тот же набор правил, по
+            # которому tools/fetch-vendor.ps1 собирает pywheels. Без запрета pip перебирал исходники
+            # всех версий и падал «resolution-too-deep» (живой случай 22.11.2026) либо уходил собирать
+            # библиотеку компилятором, которого на машине нет. Порядок флагов важен: --no-binary после
+            # --only-binary снимает запрет только с pyaes.
+            $pipCode = Invoke-HmPython $py @('-m','pip','install','--user','--find-links',$wheels,'--only-binary=:all:','--no-binary=pyaes','-r',$req)
+        }
+    } else {
+        $null = Invoke-HmPython $py @('-m','pip','install','--user','--upgrade','pip')
+        Write-Host "Ставлю библиотеки из PyPI (онлайн)..."
+        $pipCode = Invoke-HmPython $py @('-m','pip','install','--user','-r',$req)
+    }
+    if ($pipCode -ne 0) { Write-Host "Часть библиотек не установилась — смотри лог."; exit 1 }
+} finally {
+    if ($inputStage) { Remove-HmSecureStagingDir -Path $inputStage }
 }
-if ($LASTEXITCODE -ne 0) { Write-Host "Часть библиотек не установилась — смотри лог."; exit 1 }
 
 $pwb = if ($env:HM_VENDOR) { Join-Path $env:HM_VENDOR 'playwright-browsers' } else { '' }
 $pwWarn = $false
@@ -208,8 +296,7 @@ if ($pwb -and (Test-Path $pwb)) {
     # exist ... chrome-headless-shell.exe». `playwright install` идемпотентен: если
     # вшитое подходит — мгновенный no-op без сети, иначе докачивает недостающее.
     Write-Host "Сверяю ревизии браузеров с версией playwright..."
-    & $py -m playwright install chromium
-    if ($LASTEXITCODE -ne 0) {
+    if ((Invoke-HmPython $py @('-m','playwright','install','chromium')) -ne 0) {
         $pwWarn = $true
         Write-Host "  ВНИМАНИЕ: вшитые браузеры не совпали с версией playwright, а докачать не вышло (проверь сеть и повтори установку этого компонента)."
     }
@@ -218,8 +305,7 @@ if ($pwb -and (Test-Path $pwb)) {
     # Out-Null, а код возврата не проверялся — сбой давал ложный OK, и браузерные скиллы
     # потом падали без следа (зеркало macos/pydeps.sh). Стримим прогресс и честно предупреждаем.
     Write-Host "Ставлю браузер для Playwright (best-effort)..."
-    & $py -m playwright install chromium
-    if ($LASTEXITCODE -ne 0) {
+    if ((Invoke-HmPython $py @('-m','playwright','install','chromium')) -ne 0) {
         $pwWarn = $true
         Write-Host "  ВНИМАНИЕ: браузеры Playwright не скачались (проверь сеть и повтори установку этого компонента). Остальные Python-зависимости на месте."
     }
@@ -238,8 +324,7 @@ if ($pwb -and (Test-Path $pwb)) {
 $runtimeScript = Join-Path $env:USERPROFILE '.claude\scripts\setup_runtime.py'
 if (Test-Path $runtimeScript) {
     Write-Host "Довожу рантайм (браузер Playwright, маркетплейсы плагинов, зависимости)..."
-    & $py $runtimeScript
-    if ($LASTEXITCODE -ne 0) {
+    if ((Invoke-HmPython $py @($runtimeScript)) -ne 0) {
         Write-Host "  ВНИМАНИЕ: часть доводки не прошла. На работу конфига это не влияет —"
         Write-Host "  затронуты только соответствующие навыки. Повторить: python `"$runtimeScript`""
     }

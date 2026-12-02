@@ -815,44 +815,277 @@ function downloadToFd(url, fd, expectedSize, onProgress, timeoutMs, deadlineAt, 
   });
 }
 
+// ---- ZIP: центральный каталог, проверка путей, сверка распакованного ----------------
+//
+// ПОЧЕМУ ЭТО ЕСТЬ (живой провал win/lite 25.11.2026, компонент nomad):
+//   [artifact-integrity] … DirectoryNotFoundException,Microsoft.PowerShell.Commands.ForEachObjectCommand
+// Распаковка шла .NET ExtractToDirectory в unpacking-<18 hex> (префикс ~86 знаков), а потом
+// каталог переименовывался в unpacked-<64 hex> — на 45 знаков ДЛИННЕЕ. Глубокие пути
+// nomad-src (166 знаков) и config-pack (171) в staging ещё помещались в MAX_PATH (260), а
+// после переименования — уже нет (до 302), и первый же читатель старыми средствами Windows
+// (Get-HmTreeSha256 в nomad.ps1: Get-ChildItem | ForEach-Object { [IO.File]::OpenRead }) падал
+// «не найдена часть пути». Лечится двумя вещами сразу:
+//   1) имена каталогов распаковки короткие (unpacked-<12 hex>, unpacking-<12 hex>), и
+//      итоговый каталог НЕ длиннее staging — что распаковалось, то и читается;
+//   2) сама распаковка не упирается в MAX_PATH вовсе: поэлементно через \\?\ (длинные пути
+//      .NET 4.6.2+, проверено на powershell 5.1: UseLegacyPathHandling=false), запасной
+//      путь — системный tar.exe (libarchive сам строит \\?\-пути).
+// Вместе с этим каталог архива проверяется ДО распаковки (zip-slip, ссылки, ADS, имена
+// устройств) и распакованное сверяется с ним ПОСЛЕ (каждый файл на месте и нужного размера):
+// «распаковщик вернул 0» больше не единственный признак успеха.
+const ZIP_EOCD = 0x06054b50;
+const ZIP64_LOCATOR = 0x07064b50;
+const ZIP64_EOCD = 0x06064b50;
+const ZIP_CDH = 0x02014b50;
+const MAX_PATH_WIN = 259;   // MAX_PATH (260) минус завершающий NUL: предел старых API Windows
+const WIN_RESERVED_NAME = /^(con|prn|aux|nul|com[0-9]|lpt[0-9]|conin\$|conout\$)(\..*)?$/i;
+
+// Разбор центрального каталога zip без распаковки (ZIP64 — тоже: config-pack и pywheels
+// могут перешагнуть 65535 записей / 4 ГБ). → { ok:true, entries:[{ name, size, isDir,
+// isLink }] } | { ok:false, error }.
+function readZipEntries(zipPath) {
+  let fd = null;
+  try {
+    fd = fs.openSync(zipPath, 'r');
+    const size = fs.fstatSync(fd).size;
+    if (size < 22) return { ok: false, error: 'архив короче записи конца каталога — это не zip' };
+    const tailLen = Math.min(size, 22 + 0xFFFF + 20);
+    const tail = Buffer.alloc(tailLen);
+    fs.readSync(fd, tail, 0, tailLen, size - tailLen);
+    let eocd = -1;
+    for (let i = tailLen - 22; i >= 0; i--) { if (tail.readUInt32LE(i) === ZIP_EOCD) { eocd = i; break; } }
+    if (eocd < 0) return { ok: false, error: 'нет записи конца центрального каталога — архив повреждён или не zip' };
+    let total = tail.readUInt16LE(eocd + 10);
+    let cdSize = tail.readUInt32LE(eocd + 12);
+    let cdOff = tail.readUInt32LE(eocd + 16);
+    if (total === 0xFFFF || cdSize === 0xFFFFFFFF || cdOff === 0xFFFFFFFF) {
+      const loc = eocd - 20;
+      if (loc < 0 || tail.readUInt32LE(loc) !== ZIP64_LOCATOR) return { ok: false, error: 'ZIP64 без локатора — архив повреждён' };
+      const z64 = Buffer.alloc(56);
+      fs.readSync(fd, z64, 0, 56, Number(tail.readBigUInt64LE(loc + 8)));
+      if (z64.readUInt32LE(0) !== ZIP64_EOCD) return { ok: false, error: 'ZIP64: нет записи конца каталога — архив повреждён' };
+      total = Number(z64.readBigUInt64LE(32));
+      cdSize = Number(z64.readBigUInt64LE(40));
+      cdOff = Number(z64.readBigUInt64LE(48));
+    }
+    if (cdOff + cdSize > size || cdSize > 1024 * 1024 * 1024) return { ok: false, error: 'центральный каталог за пределами архива — архив повреждён' };
+    const cd = Buffer.alloc(cdSize);
+    fs.readSync(fd, cd, 0, cdSize, cdOff);
+    const entries = [];
+    let p = 0;
+    for (let i = 0; i < total; i++) {
+      if (p + 46 > cd.length || cd.readUInt32LE(p) !== ZIP_CDH) return { ok: false, error: 'центральный каталог повреждён (запись ' + (i + 1) + ')' };
+      const madeBy = cd.readUInt16LE(p + 4);
+      const flags = cd.readUInt16LE(p + 8);
+      let usize = cd.readUInt32LE(p + 24);
+      const nlen = cd.readUInt16LE(p + 28);
+      const xlen = cd.readUInt16LE(p + 30);
+      const clen = cd.readUInt16LE(p + 32);
+      const ext = cd.readUInt32LE(p + 38);
+      if (p + 46 + nlen + xlen + clen > cd.length) return { ok: false, error: 'центральный каталог обрезан' };
+      const nameBuf = cd.subarray(p + 46, p + 46 + nlen);
+      const utf8 = !!(flags & 0x800);
+      const ascii = nameBuf.every((b) => b < 0x80);
+      if (!utf8 && !ascii) return { ok: false, error: 'не-ASCII имя записи ZIP без флага UTF-8' };
+      const name = nameBuf.toString('utf8');
+      if (!ascii && !Buffer.from(name, 'utf8').equals(nameBuf)) return { ok: false, error: 'неверный UTF-8 в имени записи ZIP' };
+      if (usize === 0xFFFFFFFF) {
+        // ZIP64 extra (0x0001): первые 8 байт — несжатый размер, когда поле переполнено.
+        let q = p + 46 + nlen;
+        const end = q + xlen;
+        while (q + 4 <= end) {
+          const id = cd.readUInt16LE(q);
+          const len = cd.readUInt16LE(q + 2);
+          if (id === 0x0001 && len >= 8) { usize = Number(cd.readBigUInt64LE(q + 4)); break; }
+          q += 4 + len;
+        }
+      }
+      const unixMode = (madeBy >> 8) === 3 ? (ext >>> 16) : 0;
+      const type = unixMode & 0o170000;
+      entries.push({
+        name,
+        size: usize,
+        isDir: /[/\\]$/.test(name) || type === 0o040000 || ((madeBy >> 8) === 0 && !!(ext & 0x10)),
+        isLink: type === 0o120000,
+      });
+      p += 46 + nlen + xlen + clen;
+    }
+    return { ok: true, entries };
+  } catch (e) {
+    return { ok: false, error: 'архив не читается: ' + String(e.message || e) };
+  } finally {
+    if (fd !== null) { try { fs.closeSync(fd); } catch (e) { /* ignore */ } }
+  }
+}
+
+// Проверка путей архива ДО распаковки — ЧИСТАЯ функция (платформа параметром, для тестов).
+// Отказ, если хоть одна запись могла бы лечь вне destDir или стать не тем, чем выглядит:
+// абсолютный путь/диск/UNC, сегмент «..» или «.», пустой сегмент, двоеточие (поток NTFS
+// «файл:поток» или диск), символическая ссылка (запись сквозь неё ушла бы наружу; наши
+// архивы ссылок не несут — push-component их не пакует), дубль имени. На Windows — ещё
+// управляющие символы, <>"|?*, хвостовые точка/пробел и имена устройств (CON, NUL, COM1…):
+// через \\?\ они создаются буквально и становятся недоступны обычным программам.
+// → { ok:true, maxRelLen } | { ok:false, error }.
+function validateZipEntries(entries, destDir, platform) {
+  const target = platform || process.platform;
+  const win = target === 'win32';
+  const fold = win || target === 'darwin';
+  const P = win ? path.win32 : path.posix;
+  const root = P.resolve(destDir);
+  const seen = new Set();
+  let maxRelLen = 0;
+  for (const e of entries) {
+    const raw = String(e.name || '');
+    const bad = (why) => ({ ok: false, error: 'небезопасная запись в архиве «' + raw.slice(0, 160) + '»: ' + why + ' (распаковка отменена)' });
+    if (e.comparable === false) return bad('кодировка имени не подтверждена');
+    if (!raw) return bad('пустое имя');
+    if (raw.indexOf('\0') !== -1) return bad('нулевой байт в имени');
+    if (/^[/\\]/.test(raw)) return bad('абсолютный путь');
+    if (/^[A-Za-z]:/.test(raw) || raw.indexOf(':') !== -1) return bad('двоеточие в имени (диск или поток NTFS)');
+    if (e.isLink) return bad('символическая ссылка');
+    const segs = raw.replace(/[/\\]+$/, '').split(/[/\\]/);
+    for (const s of segs) {
+      if (s === '' ) return bad('пустой сегмент пути');
+      if (s === '..' || s === '.') return bad('сегмент «' + s + '»');
+      if (win) {
+        if (/[\x00-\x1f<>"|?*]/.test(s)) return bad('символ, недопустимый в имени файла Windows');
+        if (/[. ]$/.test(s)) return bad('имя оканчивается точкой или пробелом');
+        if (WIN_RESERVED_NAME.test(s)) return bad('имя устройства Windows');
+      }
+    }
+    const rel = segs.join(P.sep);
+    const full = P.resolve(root, rel);
+    if (full !== root && full.indexOf(root.endsWith(P.sep) ? root : root + P.sep) !== 0) return bad('путь выходит за каталог распаковки');
+    const key = fold ? rel.normalize('NFD').toLowerCase().toUpperCase().normalize('NFD') : rel;
+    if (seen.has(key)) return bad('имя повторяется в архиве' + (fold ? ' (без учёта регистра)' : ''));
+    seen.add(key);
+    if (rel.length > maxRelLen) maxRelLen = rel.length;
+  }
+  return { ok: true, maxRelLen };
+}
+
+// Сверка распакованного с каталогом архива: каждый файл на месте, обычный файл, нужного
+// размера. fs Node на Windows сам переводит длинные пути в \\?\ — сверка идёт и там, где
+// старые средства Windows уже не видят файл. → { ok:true, files } | { ok:false, error }.
+function verifyUnpacked(entries, destDir, platform = process.platform) {
+  const valid = validateZipEntries(entries, destDir, platform);
+  if (!valid.ok) return valid;
+  // Filesystem case/normalization tables can differ from JavaScript's Unicode version.
+  const fileIds = platform === 'darwin' || platform === 'win32' ? new Set() : null;
+  let files = 0;
+  for (const e of entries) {
+    const rel = String(e.name).split(/[/\\]/).filter(Boolean);
+    const f = path.join(destDir, ...rel);
+    let st = null;
+    try { st = fs.lstatSync(f, { bigint: true }); } catch (x) { st = null; }
+    if (e.isDir) {
+      if (!st || !st.isDirectory()) return { ok: false, error: 'после распаковки нет каталога ' + rel.join('/') };
+      continue;
+    }
+    if (!st || !st.isFile()) return { ok: false, error: 'после распаковки нет файла ' + rel.join('/') + ' — распаковка неполная' };
+    if (fileIds && st.ino !== 0n) {
+      const id = st.dev + '/' + st.ino;
+      if (fileIds.has(id)) return { ok: false, error: 'записи архива указывают на один файл: ' + rel.join('/') };
+      fileIds.add(id);
+    }
+    if (Number(st.size) !== Number(e.size)) return { ok: false, error: 'после распаковки у ' + rel.join('/') + ' размер ' + st.size + ' вместо ' + e.size + ' — распаковка неполная' };
+    files++;
+  }
+  return { ok: true, files };
+}
+
+// Поэлементная распаковка для Windows PowerShell 5.1. Без единого командлета (как
+// VERIFY_DIR_SCRIPT выше): потомок с урезанным окружением на первом командлете заново
+// разбирает модули System32 — 18–32 с на запуск. Прежний вариант с Add-Type платил это
+// на КАЖДОМ компоненте. Сборки грузятся по полному имени (GAC), пути приходят окружением
+// (HM_UNZIP_SRC/HM_UNZIP_DST), а не текстом команды — экранировать нечего. Каждый путь
+// получает префикс \\?\ ([char]92 вместо обратных косых, чтобы не путаться в экранировании
+// JS): .NET 4.6.2+ в powershell 5.1 работает без старой обработки путей, и MAX_PATH ему не
+// предел. Проверки путей здесь — второй рубеж: основной — validateZipEntries в Node ДО запуска.
+const UNZIP_WIN_SCRIPT =
+  "$ErrorActionPreference='Stop';" +
+  "[void][System.Reflection.Assembly]::Load('System.IO.Compression, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089');" +
+  "[void][System.Reflection.Assembly]::Load('System.IO.Compression.FileSystem, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089');" +
+  "$bs=[string][char]92;" +
+  "$root=[System.IO.Path]::GetFullPath($env:HM_UNZIP_DST).TrimEnd([char]92)+$bs;" +
+  "if($root.StartsWith($bs+$bs)){$lp=$bs+$bs+'?'+$bs+'UNC'+$bs+$root.Substring(2)}else{$lp=$bs+$bs+'?'+$bs+$root};" +
+  "$z=[System.IO.Compression.ZipFile]::OpenRead($env:HM_UNZIP_SRC);$n=0;" +
+  "$made=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase);" +
+  "try{foreach($e in $z.Entries){" +
+  "$rel=$e.FullName.Replace([char]47,[char]92);" +
+  "if($rel.Length -eq 0 -or $rel.StartsWith($bs) -or $rel.Contains(':')){throw ('HMUNZIP-UNSAFE '+$e.FullName)};" +
+  "foreach($s in $rel.TrimEnd([char]92).Split([char]92)){if($s -eq '..' -or $s -eq '.' -or $s -eq ''){throw ('HMUNZIP-UNSAFE '+$e.FullName)}};" +
+  "$full=$lp+$rel;" +
+  "if($rel.EndsWith($bs)){if($made.Add($full.TrimEnd([char]92))){[void][System.IO.Directory]::CreateDirectory($full)};continue};" +
+  "$dir=$full.Substring(0,$full.LastIndexOf([char]92));" +
+  "if($made.Add($dir)){[void][System.IO.Directory]::CreateDirectory($dir)};" +
+  "[System.IO.Compression.ZipFileExtensions]::ExtractToFile($e,$full,$false);$n++" +
+  "}}finally{$z.Dispose()};" +
+  "[Console]::Out.Write('HMUNZIP-OK '+$n)";
+
 // Распаковка zip доверенным системным распаковщиком по АБСОЛЮТНОМУ пути с
 // очищенным env (анти-PATH-hijack). Пересоздаёт целевой каталог с нуля.
+// Порядок: каталог архива проверяется (validateZipEntries) → распаковка → сверка
+// распакованного (verifyUnpacked). → { ok:true, files, maxRelLen, via } | { ok:false, error }.
 function unpackZip(zipPath, destDir) {
   try {
     try { fs.rmSync(destDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
     fs.mkdirSync(destDir, { recursive: true });
     const env = trustedEnv();
+    const listing = readZipEntries(zipPath);
+    if (!listing.ok) return { ok: false, error: listing.error };
+    const valid = validateZipEntries(listing.entries, destDir, process.platform);
+    if (!valid.ok) return { ok: false, error: valid.error };
+    // Таймаут распаковки. Она идёт СИНХРОННО в главном процессе Electron: пока
+    // spawnSync не вернулся, окно не перерисовывается и кнопки не отвечают. Без предела
+    // повисший распаковщик (сетевой диск отвалился, антивирус держит файл, битый
+    // архив на файловой системе, которая не отдаёт ошибку) морозил установщик
+    // НАВСЕГДА — человек видел мёртвое окно и мог только убить процесс. Порог щедрый:
+    // архивы до гигабайта на медленном диске распаковываются минутами, рвать честную
+    // работу нельзя. Ниже таймаут отдаёт r.error и превращается во внятный отказ шага.
+    const UNPACK_TIMEOUT_MS = 15 * 60 * 1000;
+    let via = '';
     if (process.platform === 'win32') {
+      // 1) powershell 5.1, поэлементно через \\?\ (UNZIP_WIN_SCRIPT). Нет powershell в
+      //    System32 — сразу к запасному tar.exe: проверка путей выше уже пройдена.
       const ps = winPowershellPath();
-      if (!ps) return { ok: false, error: 'powershell не найден в System32 — распаковка невозможна (fail-closed)' };
-      const zp = zipPath.replace(/'/g, "''");
-      const dp = destDir.replace(/'/g, "''");
-      const psScript =
-        'Add-Type -AssemblyName System.IO.Compression.FileSystem; ' +
-        "[System.IO.Compression.ZipFile]::ExtractToDirectory('" + zp + "','" + dp + "')";
-      // encoding НЕ 'utf8': powershell.exe пишет в кодовой странице консоли
-      // (см. decodeConsole выше) — берём вывод буфером и декодируем реальной CP,
-      // иначе кириллица в тексте .NET-исключения приезжает пользователю мусором.
-      // Таймаут распаковки. Она идёт СИНХРОННО в главном процессе Electron: пока
-      // spawnSync не вернулся, окно не перерисовывается и кнопки не отвечают. Без предела
-      // повисший распаковщик (сетевой диск отвалился, антивирус держит файл, битый
-      // архив на файловой системе, которая не отдаёт ошибку) морозил установщик
-      // НАВСЕГДА — человек видел мёртвое окно и мог только убить процесс. Порог щедрый:
-      // архивы до гигабайта на медленном диске распаковываются минутами, рвать честную
-      // работу нельзя. Ниже таймаут отдаёт r.error и превращается во внятный отказ шага.
-      const UNPACK_TIMEOUT_MS = 15 * 60 * 1000;
-      const r = spawnSync(ps,
-        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
-        { windowsHide: true, env, stdio: ['ignore', 'pipe', 'pipe'], timeout: UNPACK_TIMEOUT_MS });
-      if (r.error) {
-        const timedOut = r.error && (r.error.code === 'ETIMEDOUT' || /ETIMEDOUT/.test(String(r.error.message || '')));
-        return { ok: false, error: timedOut
-          ? 'распаковка не завершилась за 15 минут и была прервана (диск занят, антивирус или повреждённый архив) — повтори шаг'
-          : String(r.error.message || r.error) };
+      let psErr = ps ? '' : 'powershell не найден в System32';
+      if (ps) {
+        // encoding НЕ 'utf8': powershell.exe пишет в кодовой странице консоли
+        // (см. decodeConsole выше) — берём вывод буфером и декодируем реальной CP,
+        // иначе кириллица в тексте .NET-исключения приезжает пользователю мусором.
+        const r = spawnSync(ps,
+          ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', UNZIP_WIN_SCRIPT],
+          { windowsHide: true, env: Object.assign({}, env, { HM_UNZIP_SRC: zipPath, HM_UNZIP_DST: destDir }),
+            stdio: ['ignore', 'pipe', 'pipe'], timeout: UNPACK_TIMEOUT_MS });
+        if (r.error) {
+          const timedOut = r.error && (r.error.code === 'ETIMEDOUT' || /ETIMEDOUT/.test(String(r.error.message || '')));
+          // Таймаут не повторяем другим распаковщиком: тот упёрся бы в то же (диск, антивирус).
+          if (timedOut) return { ok: false, error: 'распаковка не завершилась за 15 минут и была прервана (диск занят, антивирус или повреждённый архив) — повтори шаг' };
+          psErr = String(r.error.message || r.error);
+        }
+        if (!r.error && r.status !== 0) {
+          const text = decodeConsole(r.stderr) || decodeConsole(r.stdout);
+          psErr = (text || ('powershell exit ' + r.status)).trim();
+          // Отказ по пути — не «распаковщик не справился», а «архив опасен»: второй путь не пробуем.
+          if (/HMUNZIP-UNSAFE/.test(psErr)) return { ok: false, error: 'небезопасная запись в архиве (распаковка отменена): ' + psErr.slice(0, 300) };
+        }
+        if (!r.error && r.status === 0) via = 'powershell';
       }
-      if (r.status !== 0) {
-        const text = decodeConsole(r.stderr) || decodeConsole(r.stdout);
-        return { ok: false, error: (text || ('powershell exit ' + r.status)).trim() };
+      // 2) Запасной путь — системный tar.exe (Windows 10 1803+; libarchive сам строит
+      //    \\?\-пути и по умолчанию не пишет за пределы -C). Каталог — с нуля.
+      if (!via) {
+        const tar = sysBin('tar.exe');
+        if (!tar || !safeIsFile(tar)) return { ok: false, error: psErr + '; запасного tar.exe в System32 нет — распаковка невозможна (fail-closed)' };
+        try { fs.rmSync(destDir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+        fs.mkdirSync(destDir, { recursive: true });
+        const t = spawnSync(tar, ['-x', '-f', zipPath, '-C', destDir],
+          { windowsHide: true, env, stdio: ['ignore', 'pipe', 'pipe'], timeout: UNPACK_TIMEOUT_MS });
+        if (t.error || t.status !== 0) {
+          const ttext = t.error ? String(t.error.message || t.error) : (decodeConsole(t.stderr) || decodeConsole(t.stdout) || ('tar exit ' + t.status)).trim();
+          return { ok: false, error: psErr + '; запасной tar.exe тоже не справился: ' + ttext.slice(0, 300) };
+        }
+        via = 'tar';
       }
     } else {
       // ditto ПЕРВЫМ, unzip — запасным. Причина из живой установки: в архивах есть
@@ -863,12 +1096,13 @@ function unpackZip(zipPath, destDir) {
       // stdin закрыт у ОБОИХ: любой вопрос получает EOF и процесс честно падает.
       // Тот же предел, что и у Windows-ветки выше, и по той же причине: распаковка
       // синхронна, а главный процесс — единственный, кто рисует окно.
-      const UNPACK_TIMEOUT_MS = 15 * 60 * 1000;
       let r = spawnSync('/usr/bin/ditto', ['-x', '-k', zipPath, destDir],
         { encoding: 'utf8', env, stdio: ['ignore', 'pipe', 'pipe'], timeout: UNPACK_TIMEOUT_MS });
+      via = 'ditto';
       if (r.error || r.status !== 0) {
         r = spawnSync('/usr/bin/unzip', ['-o', '-q', zipPath, '-d', destDir],
           { encoding: 'utf8', env, stdio: ['ignore', 'pipe', 'pipe'], timeout: UNPACK_TIMEOUT_MS });
+        via = 'unzip';
         if (r.error || r.status !== 0) {
           const timedOut = r.error && (r.error.code === 'ETIMEDOUT' || /ETIMEDOUT/.test(String(r.error.message || '')));
           return { ok: false, error: timedOut
@@ -877,7 +1111,10 @@ function unpackZip(zipPath, destDir) {
         }
       }
     }
-    return { ok: true };
+    // Код возврата распаковщика — не доказательство: сверяем каждый файл с каталогом архива.
+    const check = verifyUnpacked(listing.entries, destDir);
+    if (!check.ok) return { ok: false, error: check.error + ' (' + via + ')' };
+    return { ok: true, files: check.files, maxRelLen: valid.maxRelLen, via };
   } catch (e) { return { ok: false, error: String(e) }; }
 }
 
@@ -943,23 +1180,41 @@ function sleepSync(ms) {
 // (иначе мы бы сюда не дошли). Атомарность публикации нужна была ради «никогда не
 // отдать половину» — а мы отдаём готовый каталог целиком, просто под другим именем.
 // → { ok:true, path, published } | { ok:false, error }
+// Самый длинный путь распакованного дерева вылез за MAX_PATH — сказать об этом в журнал.
+// Распаковка и сверка такие пути переносят (\\?\, fs Node), но install-скрипт, читающий
+// дерево старыми средствами Windows (Get-ChildItem | [IO.File]::OpenRead без \\?\), споткнулся
+// бы — и в телеметрию ушло бы безликое DirectoryNotFoundException. Пусть причина будет видна.
+function longPathNote(dir, maxRelLen) {
+  if (process.platform !== 'win32' || !(maxRelLen > 0)) return '';
+  const total = String(dir).length + 1 + maxRelLen;
+  if (total <= MAX_PATH_WIN) return '';
+  return 'внимание: самый длинный путь распаковки — ' + total + ' знаков (предел старых программ Windows ' +
+    (MAX_PATH_WIN + 1) + '); если шаг упадёт на «не найдена часть пути», причина в длине пути, а не в файлах';
+}
+
 function freshUnpack(zipPath, finalDir, cacheDir, opts) {
   const o = opts || {};
   const sleep = o.sleep || sleepSync;                       // тест подменяет паузы
   const backoff = o.backoffMs || PUBLISH_BACKOFF_MS;
   const rm = removeOldUnpacked(cacheDir);
   if (!rm.ok) return { ok: false, error: rm.error };
-  const staging = path.join(cacheDir, 'unpacking-' + crypto.randomBytes(9).toString('hex'));
+  // Имя staging НЕ короче итогового каталога (unpacked-<12 hex>, см. fetchRemote): что
+  // поместилось при распаковке, то и прочитается после переименования. Раньше staging было
+  // на 45 знаков короче итога — и глубокие пути ломались ровно на переименовании.
+  const staging = path.join(cacheDir, 'unpacking-' + crypto.randomBytes(6).toString('hex'));
   const u = unpackZip(zipPath, staging);
   if (!u.ok) { try { fs.rmSync(staging, { recursive: true, force: true }); } catch (e) { /* ignore */ } return { ok: false, error: u.error }; }
   if (safeLstat(finalDir)) { try { fs.rmSync(finalDir, { recursive: true, force: true }); } catch (e) { /* ignore */ } }
   if (safeLstat(finalDir)) { try { fs.rmSync(staging, { recursive: true, force: true }); } catch (e) { /* ignore */ } return { ok: false, error: 'целевой каталог распаковки не освобождён: ' + finalDir }; }
+  const lpNote = longPathNote(finalDir, u.maxRelLen);
   let lastErr = null;
   for (let i = 0; i < backoff.length; i++) {
     if (backoff[i]) sleep(backoff[i]);
     try {
       fs.renameSync(staging, finalDir);
-      return { ok: true, path: finalDir, published: true, attempts: i + 1 };
+      return lpNote
+        ? { ok: true, path: finalDir, published: true, attempts: i + 1, note: lpNote }
+        : { ok: true, path: finalDir, published: true, attempts: i + 1 };
     } catch (e) {
       lastErr = e;
       if (!isBusyFsError(e)) break;                          // не «занято» — повтор не поможет
@@ -1021,7 +1276,11 @@ async function fetchRemote(opts) {
   }
 
   const archivePath = path.join(cacheDir, entry.remoteId + '.zip');
-  const unpackDir = path.join(cacheDir, 'unpacked-' + expectedSha);
+  // 12 hex sha в имени, а не все 64: на Windows кэш — C:\ProgramData\HmDeElev-<32 hex>, и
+  // полный sha удлинял КАЖДЫЙ путь распаковки на 52 знака — глубокие файлы nomad-src и
+  // config-pack уходили за MAX_PATH (живой провал win/lite 25.11.2026, см. readZipEntries).
+  // Уникальность имени здесь не защита: removeOldUnpacked чистит всё прежнее до распаковки.
+  const unpackDir = path.join(cacheDir, 'unpacked-' + expectedSha.slice(0, 12));
 
   // Идемпотентность: валидный архив уже в кэше (sha ок) → сеть не трогаем, но
   // РАСПАКОВЫВАЕМ ЗАНОВО в свежий каталог (FIX-C). Файл в admin-owned кэше — имя
@@ -1111,6 +1370,10 @@ module.exports = {
   isFetchableUrl,
   sha256File,
   unpackZip,
+  readZipEntries,         // тесты: разбор центрального каталога (ZIP64, флаг UTF-8, ссылки)
+  validateZipEntries,     // тесты: zip-slip / ссылки / ADS / имена устройств — ДО распаковки
+  verifyUnpacked,         // тесты: сверка распакованного с каталогом архива
+  UNZIP_WIN_SCRIPT,       // тест-хук: скрипт распаковки (без командлетов, пути через env)
   freshUnpack,
   removeOldUnpacked,
   probeMirror,
