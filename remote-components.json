@@ -375,10 +375,14 @@
         {
           "name": "regru",
           "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/nomad-darwin-e1b7258f35aa7416c31a32468ca5154992413e70b1b0b40eb0b8ae19b2a130c7.zip"
+        },
+        {
+          "name": "ycloud",
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/nomad-darwin-e1b7258f35aa7416c31a32468ca5154992413e70b1b0b40eb0b8ae19b2a130c7.zip"
         }
       ],
       "gatedFiles": {},
-      "updatedAt": "2026-12-02T20:43:30Z"
+      "updatedAt": "2026-12-03T01:52:00Z"
     },
     {
       "remoteId": "config",
@@ -639,5 +643,5 @@
       "platform": "darwin"
     }
   ],
-  "updatedAt": "2026-12-02T20:43:30Z"
+  "updatedAt": "2026-12-03T01:52:00Z"
 }
