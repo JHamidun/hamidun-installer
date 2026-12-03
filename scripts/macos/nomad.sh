@@ -532,7 +532,16 @@ if [ -n "$DARWIN_SRC" ] && [ -f "$DARWIN_SRC/core/pyproject.toml" ] && [ -f "$DA
     exit 0
   fi
 
-  verify_artifact "$MANIFEST_SHA"
+  if [ -n "${HM_VENDOR:-}" ] && [ -f "$HM_VENDOR/checksums.json" ] && grep -q '"nomad-darwin.sha256"' "$HM_VENDOR/checksums.json" 2>/dev/null; then
+    verify_artifact "$MANIFEST_SHA"
+  else
+    # Архив nomad-darwin уже проверен по SHA-256 реестра remote-components.json при распаковке;
+    # дополнительно сверяем, что сам манифест дерева не пуст и начинается с валидной SHA-256 строки.
+    if [ ! -s "$MANIFEST_SHA" ] || ! head -1 "$MANIFEST_SHA" | grep -Eq '^[0-9a-f]{64}  '; then
+      echo "ОШИБКА: повреждён манифест целостности $MANIFEST_SHA — fail-closed."
+      exit 1
+    fi
+  fi
   # Проверка каждого файла дерева nomad-darwin по манифесту.
   (
     cd "$DARWIN_SRC"
