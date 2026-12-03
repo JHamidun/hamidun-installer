@@ -173,13 +173,18 @@
         {
           "host": "regru",
           "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/nomad-win32-0fcfc462e1c6f3f0c78981389e0d45d899fbae9b45d2e038ef1364d221fd416a.zip"
+        },
+        {
+          "host": "yandex",
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/nomad-win32-0fcfc462e1c6f3f0c78981389e0d45d899fbae9b45d2e038ef1364d221fd416a.zip"
         }
       ],
       "installRelPath": "scripts/windows/nomad.ps1",
       "gatedFiles": {
         "nomad-desktop.sha256": "4679988f64f2d7982ec48cb9199d6c59aad222efaedc5ea8355956e52ede41f1"
       },
-      "platform": "win32"
+      "platform": "win32",
+      "updatedAt": "2026-12-03T01:54:35Z"
     },
     {
       "remoteId": "config",
@@ -190,11 +195,16 @@
         {
           "host": "regru",
           "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/config-win32-e4667d13ec5de0486c17484ed8e31319e4331e7f98ce7b307f69d1fc07402ac0.zip"
+        },
+        {
+          "host": "yandex",
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/config-win32-e4667d13ec5de0486c17484ed8e31319e4331e7f98ce7b307f69d1fc07402ac0.zip"
         }
       ],
       "installRelPath": "scripts/windows/config.ps1",
       "gatedFiles": {},
-      "platform": "win32"
+      "platform": "win32",
+      "updatedAt": "2026-12-03T01:55:21Z"
     },
     {
       "remoteId": "pydeps",
@@ -373,12 +383,12 @@
       "sizeBytes": 57069005,
       "mirrors": [
         {
-          "name": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/nomad-darwin-e1b7258f35aa7416c31a32468ca5154992413e70b1b0b40eb0b8ae19b2a130c7.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/nomad-darwin-e1b7258f35aa7416c31a32468ca5154992413e70b1b0b40eb0b8ae19b2a130c7.zip",
+          "host": "regru"
         },
         {
-          "name": "ycloud",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/nomad-darwin-e1b7258f35aa7416c31a32468ca5154992413e70b1b0b40eb0b8ae19b2a130c7.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/nomad-darwin-e1b7258f35aa7416c31a32468ca5154992413e70b1b0b40eb0b8ae19b2a130c7.zip",
+          "host": "yandex"
         }
       ],
       "gatedFiles": {},
@@ -643,5 +653,5 @@
       "platform": "darwin"
     }
   ],
-  "updatedAt": "2026-12-03T01:52:00Z"
+  "updatedAt": "2026-12-03T01:55:21Z"
 }
