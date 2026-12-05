@@ -1359,12 +1359,11 @@ Write-Host "[vendor] Исходник Nomad → vendor\nomad-src (git archive me
 # исходника → компонент Nomad у пользователя выполнит graceful skip (exit 120) — сборку НЕ валим.
 $componentsRawN = Get-Content -Raw (Join-Path $root 'components.json') -ErrorAction SilentlyContinue
 if ($componentsRawN -and $componentsRawN -match '"nomad"') {
-  # Репозиторий переехал 30.09.2026 (C:\Vibecode\hamidun-agent -> D:\Nomad\hamidun-agent).
-  # Старый путь оставлен вторым: без него на старой раскладке фетчер молча оставлял
-  # прошлый vendor\nomad-src, и гейты проходили, сверяя старый манифест сам с собой.
+  # По умолчанию ищем соседний репозиторий nomad-agent (переопределяется через HM_NOMAD_AGENT_REPO).
+  $parentDir = Split-Path -Parent $root
   $agentRepo = if ($env:HM_NOMAD_AGENT_REPO) { $env:HM_NOMAD_AGENT_REPO }
-               else { @('D:\Nomad\hamidun-agent', 'C:\Vibecode\hamidun-agent') | Where-Object { Test-Path (Join-Path $_ '.git') } | Select-Object -First 1 }
-  if (-not $agentRepo) { $agentRepo = 'D:\Nomad\hamidun-agent' }
+               else { @(Join-Path $parentDir 'nomad-agent'; Join-Path $parentDir 'hamidun-agent') | Where-Object { Test-Path (Join-Path $_ '.git') } | Select-Object -First 1 }
+  if (-not $agentRepo) { $agentRepo = Join-Path $parentDir 'nomad-agent' }
   # ПИН релизной версии агента: дефолт = стабильный тег, НЕ движущийся main (зеркало
   # fetch-vendor-mac.sh). Бамп = сменить тег здесь и в fetch-vendor-mac.sh, либо env HM_NOMAD_REF.
   # 18.10.2026 пин встал на 638847bf55 — это коммит ДО подъёма версии: в его pyproject.toml 0.18.1, и UI
@@ -1446,7 +1445,7 @@ if ($componentsRawN -and $componentsRawN -match '"nomad"') {
     }
   }
   # Профиль Nomad (plugins/nomad, skills, mcp-servers, desktop UI) → vendor\nomad-profile
-  $profRepo = if ($env:HM_NOMAD_PROFILE_DIR) { $env:HM_NOMAD_PROFILE_DIR } else { 'D:\Nomad\nomad-overlay\package' }
+  $profRepo = if ($env:HM_NOMAD_PROFILE_DIR) { $env:HM_NOMAD_PROFILE_DIR } else { Join-Path (Split-Path -Parent $root) 'nomad-overlay\package' }
   $profOut  = Join-Path $root 'vendor\nomad-profile'
   $profSha  = Join-Path $root 'vendor\nomad-profile.sha256'
   if (Test-Path (Join-Path $profRepo 'distribution.yaml')) {
@@ -1461,7 +1460,7 @@ if ($componentsRawN -and $componentsRawN -match '"nomad"') {
       Write-Host "  ! robocopy профиля Nomad завершился с кодом $profRc — профиль неполный, НЕ вшиваю."
       Remove-HmStaleVendorTree -Tree $profOut -Manifest $profSha
     } else {
-      $scrubPy = 'D:\Nomad\nomad-installer\tools\scrub-vendor.py'
+      $scrubPy = if ($env:HM_NOMAD_SCRUB_SCRIPT) { $env:HM_NOMAD_SCRUB_SCRIPT } else { Join-Path (Split-Path -Parent $root) 'nomad-installer\tools\scrub-vendor.py' }
       if ($py -and (Test-Path -LiteralPath $scrubPy)) {
         & $py $scrubPy $profOut | Out-Host
       }

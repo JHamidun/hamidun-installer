@@ -8,8 +8,8 @@
 // выполнен вход (сессия ~2 часа). Поэтому порядок на каждый файл:
 //   1. решить, подписываем ли вообще (decide): HM_WIN_SIGN=0 — осознанно без подписи;
 //      на CI SimplySign нет — пропуск, если не задан HM_WIN_SIGN=1;
-//   2. один раз за сборку — войти: HM_SIMPLYSIGN_CONNECT (команда) или
-//      ~/.claude/tools/simplysign_connect.py, если он есть на машине;
+//   2. один раз за сборку — войти: HM_SIMPLYSIGN_CONNECT (команда автоподключения
+//      токена/HSM), если задана в окружении;
 //   3. signtool sign /sha1 <отпечаток> с меткой времени; при сбое — повтор,
 //      третья попытка через запасной TSA;
 //   4. signtool verify /pa — неподписанный или битый результат роняет сборку.
@@ -27,7 +27,6 @@ const path = require('path');
 // При перевыпуске (раз в год) — новый отпечаток сюда или в HM_WIN_CERT_SHA1.
 const CERT_SHA1 = '0D519A2C48DF89680D004A0FA09F449573E9689F';
 const TSA = ['http://time.certum.pl', 'http://time.certum.pl', 'http://timestamp.digicert.com'];
-const CONNECTOR = path.join(os.homedir(), '.claude', 'tools', 'simplysign_connect.py');
 
 function decide(env, platform) {
   if (env.HM_WIN_SIGN === '0') {
@@ -133,10 +132,8 @@ function connectOnce(env) {
   if (connected) return;
   if (env.HM_SIMPLYSIGN_CONNECT) {
     execSync(env.HM_SIMPLYSIGN_CONNECT, { stdio: 'inherit' });
-  } else if (fs.existsSync(CONNECTOR)) {
-    execFileSync('python', [CONNECTOR], { stdio: 'inherit' });
   } else {
-    console.log('  • sign-win: коннектора SimplySign нет — считаю, что вход в SimplySign Desktop уже выполнен');
+    console.log('  • sign-win: HM_SIMPLYSIGN_CONNECT не задан — считаю, что вход в SimplySign Desktop уже выполнен');
   }
   connected = true;
 }
@@ -175,7 +172,7 @@ async function sign(configuration) {
   }
   if (last) {
     throw new Error('sign-win: не подписан ' + file + '. Вход в SimplySign Desktop выполнен? ' +
-      '(python ~/.claude/tools/simplysign_connect.py --status). Последняя ошибка: ' + last);
+      'Последняя ошибка: ' + last);
   }
   execFileSync(tool, ['verify', '/pa', '/q', file], { stdio: 'pipe' });
   console.log('  • sign-win: подписан и проверен ' + path.basename(file));

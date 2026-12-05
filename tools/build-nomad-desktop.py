@@ -3,7 +3,7 @@
 """
 build-nomad-desktop.py — build the signed Nomad Desktop v0.23.6 bundle for Hamidun Setup.
 
-Strictly READ-ONLY on D:\\Nomad\\nomad-clean and D:\\Nomad\\nomad-overlay.
+Strictly READ-ONLY on the Nomad Clean and Nomad Overlay source directories.
 Produces:
   1. vendor/nomad-desktop/          (Windows x64 native Electron Nomad.exe + core + overlay package)
      vendor/nomad-desktop.sha256    (full tree SHA-256 manifest, sorted POSIX relpaths)
@@ -11,7 +11,7 @@ Produces:
      vendor/nomad-darwin.sha256     (full tree SHA-256 manifest)
 
 Nomad.exe is stamped with Nomad icon/version metadata via rcedit-x64 and signed with
-Certum EV (0D519A2C48DF89680D004A0FA09F449573E9689F) via SimplySign + signtool.exe,
+Certum Code Signing (HM_WIN_CERT_SHA1) via SimplySign + signtool.exe,
 then verified with `signtool verify /pa`.
 """
 from __future__ import annotations
@@ -36,11 +36,11 @@ except Exception:
 REPO = Path(__file__).resolve().parent.parent
 VENDOR = REPO / "vendor"
 
-DEFAULT_NOMAD_CLEAN = Path(r"D:\Nomad\nomad-clean")
-DEFAULT_NOMAD_OVERLAY = Path(r"D:\Nomad\nomad-overlay\package")
-DEFAULT_NOMAD_INSTALLER_TOOLS = Path(r"D:\Nomad\nomad-installer\tools")
+DEFAULT_NOMAD_CLEAN = Path(os.environ.get("HM_NOMAD_CLEAN_DIR") or (REPO.parent / "nomad-clean"))
+DEFAULT_NOMAD_OVERLAY = Path(os.environ.get("HM_NOMAD_OVERLAY_DIR") or (REPO.parent / "nomad-overlay" / "package"))
+DEFAULT_NOMAD_INSTALLER_TOOLS = Path(os.environ.get("HM_NOMAD_INSTALLER_TOOLS_DIR") or (REPO.parent / "nomad-installer" / "tools"))
 
-CERT_SHA1 = os.environ.get("HM_WIN_CERT_SHA1", "0D519A2C48DF89680D004A0FA09F449573E9689F")
+CERT_SHA1 = os.environ.get("HM_WIN_CERT_SHA1", "")
 TSA_URLS = ["http://time.certum.pl", "http://timestamp.digicert.com"]
 
 BOOT_NOMAD_MJS = """\
@@ -176,9 +176,11 @@ def find_signtool() -> Path:
 
 
 def sign_exe(signtool: Path, exe: Path) -> None:
-    connector = Path.home() / ".claude" / "tools" / "simplysign_connect.py"
-    if connector.is_file():
-        subprocess.run([sys.executable, str(connector)], check=False)
+    if not CERT_SHA1:
+        fail("HM_WIN_CERT_SHA1 is not set (required for Authenticode signing unless --skip-sign)")
+    connect_cmd = os.environ.get("HM_SIMPLYSIGN_CONNECT", "").strip()
+    if connect_cmd:
+        subprocess.run(connect_cmd, shell=True, check=False)
     last_err = None
     for tsa in TSA_URLS:
         proc = subprocess.run(
@@ -272,7 +274,7 @@ def main() -> None:
     out_win.mkdir(parents=True, exist_ok=True)
     out_darwin.mkdir(parents=True, exist_ok=True)
 
-    # 1. Export clean core (read-only on D:\Nomad\nomad-clean) + scrub + leak-gate
+    # 1. Export clean core (read-only on --nomad-clean) + scrub + leak-gate
     print("[1/6] Exporting clean Nomad Core v" + version + "...")
     core_dir = out_win / "core"
     run([

@@ -138,7 +138,7 @@ function main(argv, env, platform, deps) {
   for (const f of verdict.failures) console.error(TAG + 'ОШИБКА ' + f);
   if (!verdict.ok) {
     console.error(TAG + 'сборка НЕ подписана нашим сертификатом: хук tools/sign-win.js в этом окружении пропустил подпись или ' +
-      'она не легла. Войди в SimplySign Desktop на Windows-машине (python ~/.claude/tools/simplysign_connect.py) и пересобери; ' +
+      'она не легла. Войди в SimplySign Desktop на Windows-машине (или задай HM_SIMPLYSIGN_CONNECT) и пересобери; ' +
       'сборку без подписи делают только осознанно — HM_WIN_SIGN=0.');
     return 1;
   }

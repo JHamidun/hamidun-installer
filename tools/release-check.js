@@ -432,7 +432,7 @@ function checkBeaconSignature() {
   } else {
     add(S, 'warn', 'секрета подписи нет ни в HM_COURSE_BEACON_SECRET, ни в CC_BEACON_SECRET — ' +
       'маяк уйдёт НЕПОДПИСАННЫМ, и академия пометит завершение курса недоказанным.\n' +
-      '      Истина живёт в CC_BEACON_SECRET контейнера academy-funnel на vertex; ' +
+      '      Истина живёт в CC_BEACON_SECRET на бэкенде курса; ' +
       'для CI он лежит секретом репозитория HM_COURSE_BEACON_SECRET.');
   }
 }
@@ -442,7 +442,11 @@ function checkBeaconSignature() {
 // валит — это уже не «нечего проверять», а факт.
 function checkShippedPrivacy() {
   const S = 'приватность';
-  const NEEDLES = ['Users\\hamid', 'Users/hamid', 'C:\\Vibecode', 'C:/Vibecode'];
+  const extraNeedles = String(process.env.HM_PRIVACY_NEEDLES || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const NEEDLES = ['.credentials.master.env', ...extraNeedles];
   const TEXT_EXT = new Set(['md', 'js', 'json', 'py', 'sh', 'ps1', 'txt', 'yml', 'yaml', 'html', 'css']);
   const hits = [];
   let scanned = 0;

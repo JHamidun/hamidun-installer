@@ -185,7 +185,7 @@ def main():
             else:
                 why = ('подписан ЧУЖИМ сертификатом %s' % thumb) if status == 'Valid' else ('подпись «%s»' % status)
                 problems.append('%s: %s — такой exe не публикую. Подпиши: '
-                                'python ~/.claude/tools/simplysign_connect.py, затем сборка (хук '
+                                'войди в SimplySign Desktop (или задай HM_SIMPLYSIGN_CONNECT), затем сборка (хук '
                                 'tools/sign-win.js) или signtool; осознанно без подписи — --allow-unsigned'
                                 % (name, why))
                 continue

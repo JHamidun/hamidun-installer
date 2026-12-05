@@ -24,18 +24,9 @@
 - на CI подписи нет (Certum обещает поддержку CI/CD в 2027). Windows-сборка
   и так локальная, это ничего не ломает.
 
-Вход без телефона и без кликов по трею:
-
-```
-python ~/.claude/tools/simplysign_connect.py          # войти, если сессии нет
-python ~/.claude/tools/simplysign_connect.py --status # когда был вход
-python ~/.claude/tools/simplysign_connect.py --close  # отключиться
-```
-
-Коннектор берёт одноразовый код из `~/.claude/tools/simplysign_totp.py` (сид
-TOTP — в `~/.claude/.credentials.master.env`, ключи `CERTUM_SIMPLYSIGN_*`) и
-запускает `SimplySignDesktop.exe /autologin <почта> <код>`. Успех читает из
-журнала программы: `Документы\SimplySignLog\SimplySign_<дата>_log.txt`.
+Вход в SimplySign Desktop выполняется вручную на сборочной машине либо через
+переменную окружения `HM_SIMPLYSIGN_CONNECT` (команда автоподключения токена перед сборкой).
+Журнал клиента: `Документы\SimplySignLog\SimplySign_<дата>_log.txt`.
 
 ## Подпись при сборке
 
@@ -92,7 +83,7 @@ Windows-ветка `build-lite.js` заканчиваются тремя нез�
 ## Подписать готовый файл
 
 ```
-python ~/.claude/tools/simplysign_connect.py
+# предварительно выполнить вход в SimplySign Desktop
 signtool sign /sha1 0D519A2C48DF89680D004A0FA09F449573E9689F /fd sha256 /tr http://time.certum.pl /td sha256 <файл.exe>
 signtool verify /pa <файл.exe>
 ```
@@ -116,15 +107,14 @@ signtool verify /pa <файл.exe>
 - Превышать 5000 подписей в месяц: Certum может заблокировать продукт до конца
   месяца. Сборка тратит три подписи.
 
-## Перевыпуск (до 05.10.2027)
+## Перевыпуск
 
-Если продлевать на ту же почту (`hamidunjemal@gmail.com`), новый сертификат сам
-появится в той же учётке SimplySign. Поменяется отпечаток: обновить
-`CERT_SHA1` в `tools/sign-win.js` (его же читает `publish-dist.py`). Новый
-вход в приложение не нужен, если не меняли телефон или сид.
+При продлении сертификата на ту же учётную запись SimplySign новый сертификат
+появится автоматически. Поменяется отпечаток: обновить `CERT_SHA1` в
+`tools/sign-win.js` (его же читает `publish-dist.py`) или передать `HM_WIN_CERT_SHA1`.
 
-Потеряли доступ или сид утёк: панель SSLmentor → Order Details → SimplySign
-APP → новая активация. Старый сид после этого не работает.
+При потере доступа или компрометации TOTP-сида перевыпустите активацию в
+кабинете удостоверяющего центра; старый сид перестанет действовать.
 
 ## macOS
 

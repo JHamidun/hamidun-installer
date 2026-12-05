@@ -3539,7 +3539,7 @@ function detectComponents() {
 
     // Strict host preservation: a Hermes already on the host (or our isolated harness venv) marks the
     // component installed, so the default stays unchecked. Only real Hermes locations are probed
-    // (no machine-specific folders such as a developer's D:\Nomad — audit L-07).
+    // (no machine-specific folders such as a developer's local checkout — audit L-07).
     const hermesBin = resolveExecutable(IS_WIN ? ['hermes.exe', 'hermes.cmd'] : ['hermes'], [localBin]);
     out.hermes = { installed: hasHermesInstallation(home, IS_WIN ? winLocalAppData() : '', IS_WIN, hermesBin, IS_WIN ? winPF() : '/Applications'), detectedVersion: '' };
     const npmDir = IS_WIN ? path.join(process.env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'npm') : localBin;

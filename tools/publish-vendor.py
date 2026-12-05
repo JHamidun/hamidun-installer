@@ -171,7 +171,7 @@ COMPONENTS_DARWIN = {
     # nomad (macOS) — Nomad Clean v0.23.6 (ядро + веб-панель + 19 РФ MCP + 152-ФЗ) и его
     # SHA-256 манифест дерева. Публикуется в S3/YCloud парой с win32 из build-nomad-desktop.py;
     # optional+require_dir позволяет build-mac-lite.yml на GitHub Actions не падать из-за отсутствия
-    # локального D:\Nomad на раннере, сохраняя уже опубликованную darwin-запись в реестре.
+    # локального каталога исходников Nomad на раннере, сохраняя уже опубликованную darwin-запись в реестре.
     "nomad":  {"kind": "staged", "optional": True, "require_dir": "nomad-darwin",
                "parts": [("nomad-darwin", "nomad-darwin", False),
                          ("nomad-darwin.sha256", "nomad-darwin.sha256", False)],

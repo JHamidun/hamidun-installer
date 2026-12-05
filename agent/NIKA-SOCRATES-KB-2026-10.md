@@ -1,6 +1,6 @@
 # Справочник БЗ Ники и Сократа: установщик Hamidun-Setup (релиз 2026-10), AI DriverPack и Nomad v0.21.7
 
-> **Статус**: каноническая выжимка для синхронизации базы знаний **Ники** (`@vibecodeguidebot`, `hermes-academy-bot`, БД `hamidun_academy`) и **Сократа** (`@hamiduntutorbot`, `hermes-academy-tutor-tg`, веб-тьютор `hermes-academy-tutor` `:8643`).
+> **Статус**: каноническая выжимка для базы знаний ботов поддержки **Ники** (`@vibecodeguidebot`) и **Сократа** (`@hamiduntutorbot`).
 > **Релиз**: ветка `build/hi-release-2026-10` (сверено с кодом 13.11.2026).
 > **Служебный файл**: в сборку установщика не попадает (`package.json` → `build.extraResources` → фильтр `!**/*.md` для папки `agent`). Цифры версий берутся из `src/versions.json` и `components.json`.
 
