@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build vendor/openclaw-bundle: an offline npm cache for openclaw@2026.11.12 plus OpenClaw-native skills.
+"""Build vendor/openclaw-bundle: an offline npm cache for openclaw@2026.12.17 plus OpenClaw-native skills.
 
   vendor/openclaw-bundle/
     npm-cache.tar          pre-warmed npm cache (cacache) packed into ONE file; unpacked it is the directory for
-                           ``npm install -g openclaw@2026.11.12 --offline --cache <dir>``
+                           ``npm install -g openclaw@2026.12.17 --offline --cache <dir>``
     skills/                Hermes skills converted by tools/convert-hermes-to-openclaw-skills.py
     SHA256SUMS             "<sha256>  <path>" for npm-cache.tar and every file under skills/
     bundle-manifest.json   component, version, platforms, root tarball integrity, counts, SHA256SUMS hash
@@ -30,7 +30,7 @@ npm cache (the tools/prune-npm-cache.js pattern, adapted):
     are longer than plain ustar allows).
 
 Skills source (first that exists): ``--hermes-skills DIR`` ... | ``vendor/hermes-bundle/skills`` |
-a download of NousResearch/hermes-agent@v0.23.5 (bundled ``skills/`` + curated ``optional-skills``). A source path
+a download of NousResearch/hermes-agent@v1.0.8 (bundled ``skills/`` + curated ``optional-skills``). A source path
 containing a private skills root or a linked source file is refused before conversion.
 
 Usage:
@@ -67,11 +67,11 @@ import urllib.request
 from pathlib import Path
 
 COMPONENT = "openclaw"
-VERSION = "2026.11.12"
+VERSION = "2026.12.17"
 PACKAGE = "openclaw@" + VERSION
-# dist.integrity of openclaw@2026.11.12 on registry.npmjs.org (openclaw-2026.11.12.tgz).
-ROOT_INTEGRITY = "sha512-YI/DYLQ3t59tMQoWcePggR0X56QUu7odOQf1wj4uNUURjPqdMuUktnxr+E/JKD3zM9NVlgOZwXNubyzGqv+3Hg=="
-HERMES_TAG = "v0.23.5"
+# dist.integrity of openclaw@2026.12.17 on registry.npmjs.org (openclaw-2026.12.17.tgz).
+ROOT_INTEGRITY = "sha512-UnEfFQuaYms7DV8h7JqOp11KeHwE+UB/4SQ9OhVjkpTs9ENOcRTYL5CMfA9urCJ8zCv7ymj174O63U52RzyXJg=="
+HERMES_TAG = "v1.0.8"
 HERMES_TARBALL = "https://github.com/NousResearch/hermes-agent/archive/refs/tags/%s.tar.gz" % HERMES_TAG
 # Curated upstream optional skills (Tier B): <category>/<name> under optional-skills/.
 CURATED_OPTIONAL = (
@@ -326,7 +326,7 @@ def load_converter():
 
 
 def fetch_hermes_skills(work: Path, converter) -> Path:
-    """Download hermes-agent@v0.23.5 and unpack bundled skills/ plus the curated optional skills."""
+    """Download hermes-agent@v1.0.8 and unpack bundled skills/ plus the curated optional skills."""
     archive = work.joinpath("hermes-agent.tar.gz")
     log("downloading %s" % HERMES_TARBALL)
     req = urllib.request.Request(HERMES_TARBALL, headers={"User-Agent": "hamidun-setup-bundle-builder"})

@@ -20,6 +20,7 @@
  * что сломается не сегодня, а на следующем обновлении.
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
@@ -437,28 +438,53 @@ function checkBeaconSignature() {
   }
 }
 
+// Ключ узнаём по ТЕЛУ, а не по префиксу. Имя `.credentials.master.env` и голый «sk-proj-»
+// законно едут в паке: штатный файл продукта, примеры в документации, регулярки сканера
+// утечек. 22.12.2026 такие иглы дважды подряд дали ложный СТОП на исправном релизе.
+const SECRET_SHAPES = [
+  ['ключ Anthropic', /sk-ant-[a-z]+\d{2}-[A-Za-z0-9_-]{40,}/],
+  ['ключ OpenAI', /sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{40,}/],
+  ['приватный ключ', /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----(?:\\n|\s)*[A-Za-z0-9+/]{40,}/],
+];
+
+// Домашний каталог того, кто собирает: «Users\<имя>» в записи Windows, POSIX и JSON. Имя
+// берём у ОС, а не вписываем: репозиторий публичный. Другие личные каталоги — в HM_PRIVACY_NEEDLES.
+function homeNeedles(home) {
+  const tail = String(home || '').split(/[\\/]+/).filter(Boolean).slice(-2);
+  return tail.length < 2 ? [] : ['\\', '/', '\\\\'].map((sep) => tail.join(sep));
+}
+
+// Что личного в файле ('' — ничего). Саму находку не возвращаем: журнал CI публичный.
+function privacyHit(buf, needles) {
+  const texts = [buf.toString('utf8')];
+  if (buf.includes(0)) texts.push(buf.toString('utf16le'));   // такой файл `git grep` считает двоичным
+  for (const t of texts) {
+    if (needles.some((nd) => t.includes(nd))) return 'личный путь';
+    const secret = SECRET_SHAPES.find(([, re]) => re.test(t));
+    if (secret) return secret[0];
+  }
+  return '';
+}
+
 // офлайн-памятка. Не гейт по строгости, а WARN: vendor может быть не развёрнут, и
 // падать из-за его отсутствия значило бы останавливать исправное. Но НАЙДЕННОЕ
 // валит — это уже не «нечего проверять», а факт.
 function checkShippedPrivacy() {
   const S = 'приватность';
-  const extraNeedles = String(process.env.HM_PRIVACY_NEEDLES || '')
+  // На раннере CI домашний каталог ничей — там личные пути ищутся только из HM_PRIVACY_NEEDLES.
+  const needles = String(process.env.HM_PRIVACY_NEEDLES || '')
     .split(',')
     .map((s) => s.trim())
-    .filter(Boolean);
-  const NEEDLES = ['.credentials.master.env', ...extraNeedles];
+    .filter(Boolean)
+    .concat(process.env.CI ? [] : homeNeedles(os.homedir()));
   const TEXT_EXT = new Set(['md', 'js', 'json', 'py', 'sh', 'ps1', 'txt', 'yml', 'yaml', 'html', 'css']);
   const hits = [];
   let scanned = 0;
 
   const scanBuf = (name, buf) => {
     scanned++;
-    for (const enc of ['utf8', 'utf16le']) {
-      let t;
-      try { t = buf.toString(enc); } catch (e) { continue; }
-      for (const nd of NEEDLES) if (t.indexOf(nd) !== -1) { hits.push(name + ' → ' + nd); return; }
-      return;                       // одной кодировки достаточно: utf8 покрывает наши файлы
-    }
+    const what = privacyHit(buf, needles);
+    if (what) hits.push(name + ' → ' + what);
   };
   const walk = (dir, label) => {
     let ents = [];
@@ -490,10 +516,14 @@ function checkShippedPrivacy() {
     return;
   }
   if (hits.length) {
-    fail(S, 'ЛИЧНЫЕ ПУТИ в раздаваемом (отозвать нельзя — файл окажется на диске у каждого):\n      ' + hits.slice(0, 10).join('\n      '));
+    fail(S, 'ЛИЧНЫЕ ПУТИ ИЛИ КЛЮЧИ в раздаваемом (отозвать нельзя — файл окажется на диске у каждого):\n      ' + hits.slice(0, 10).join('\n      '));
     return;
   }
-  okLine(S, 'в раздаваемом нет личных путей: сверено ' + scanned + ' текстовых файлов');
+  if (!needles.length) {
+    warn(S, 'ключей в раздаваемом нет (сверено ' + scanned + ' текстовых файлов), а личные пути НЕ искались: на CI их даёт только HM_PRIVACY_NEEDLES, он не задан.');
+    return;
+  }
+  okLine(S, 'в раздаваемом нет личных путей и ключей: сверено ' + scanned + ' текстовых файлов');
 }
 
 // Фактический размер УЖЕ СОБРАННЫХ артефактов.
@@ -636,7 +666,7 @@ async function main(argv) {
 }
 
 module.exports = { checkVendor, checkSizes, checkConfigPack, checkRegistry, checkMirrors, NO_REGISTRY_OK,
-  REQUIRED_GATED, missingRequiredGated };
+  REQUIRED_GATED, missingRequiredGated, homeNeedles, privacyHit };
 
 if (require.main === module) {
   main(process.argv).then((code) => process.exit(code)).catch((e) => { console.error('FATAL release-check:', e); process.exit(1); });

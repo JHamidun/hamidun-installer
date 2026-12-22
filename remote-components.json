@@ -19,22 +19,22 @@
     {
       "remoteId": "uv",
       "name": "uv (Astral)",
-      "sizeBytes": 15470791,
-      "sha256": "e3cad6cd3d8c26ca48c9931573a70d4f952595ae98480a87a4d5389fbe3697f5",
+      "sizeBytes": 15639029,
+      "sha256": "f3b43523612655e2e85564687e1f9fef6e4464abfa588065e814203306257ad5",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/uv-win32-e3cad6cd3d8c26ca48c9931573a70d4f952595ae98480a87a4d5389fbe3697f5.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/uv-win32-f3b43523612655e2e85564687e1f9fef6e4464abfa588065e814203306257ad5.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/uv-win32-e3cad6cd3d8c26ca48c9931573a70d4f952595ae98480a87a4d5389fbe3697f5.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/uv-win32-f3b43523612655e2e85564687e1f9fef6e4464abfa588065e814203306257ad5.zip"
         }
       ],
       "installRelPath": "scripts/windows/uv.ps1",
       "gatedFiles": {
-        "uv.exe": "9f9f3631112f847c81b2063637ce01f4dd8d65e8ac2a8f4bb1c121f7effa5c76",
-        "uvx.exe": "ecc61418ab3b09c9963bb0e04bd8b4a2ee9a25d40228446835e23e3c8139545c"
+        "uv.exe": "6f6a56ca3972fb9cee588969bb47ae8578c8a19e484eb3cb6bea3aeaca8f4646",
+        "uvx.exe": "29eaf30d58106ec8f5512d15dc1015d2434e4e49602ce75c33dfe68e3d3c85f1"
       },
       "platform": "win32"
     },
@@ -62,81 +62,81 @@
     {
       "remoteId": "node",
       "name": "Node.js LTS",
-      "sizeBytes": 32262465,
-      "sha256": "a65112f261ed48056e37d4f992d4e26574c235683908fdcf54be8f9cf4211edc",
+      "sizeBytes": 32295598,
+      "sha256": "9779f9c6432a04703a36ccdda6643165aa8774bfd41d3444e4922020c30d9327",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/node-win32-a65112f261ed48056e37d4f992d4e26574c235683908fdcf54be8f9cf4211edc.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/node-win32-9779f9c6432a04703a36ccdda6643165aa8774bfd41d3444e4922020c30d9327.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/node-win32-a65112f261ed48056e37d4f992d4e26574c235683908fdcf54be8f9cf4211edc.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/node-win32-9779f9c6432a04703a36ccdda6643165aa8774bfd41d3444e4922020c30d9327.zip"
         }
       ],
       "installRelPath": "scripts/windows/node.ps1",
       "gatedFiles": {
-        "node-lts.msi": "5e6c7258bab9ddd24238a9382baefc29367aa08ed95667e5221a0436f30489ad"
+        "node-lts.msi": "50f26ad6f4edf20c2e85800d344addc9c8173b174c2920cb926d4514282622c6"
       },
       "platform": "win32"
     },
     {
       "remoteId": "vscode",
       "name": "Visual Studio Code + панель Claude Code + русский интерфейс (vsix)",
-      "sizeBytes": 485887399,
-      "sha256": "8414b8e811c0f8934beb1eb137af577641bb1ae24cffcfa7c47fefffaf50f79d",
+      "sizeBytes": 446206788,
+      "sha256": "652d21c32f78e553e2257b5ba8e8023cd880452973f7238804f969e1bf9fda63",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/vscode-win32-8414b8e811c0f8934beb1eb137af577641bb1ae24cffcfa7c47fefffaf50f79d.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/vscode-win32-652d21c32f78e553e2257b5ba8e8023cd880452973f7238804f969e1bf9fda63.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/vscode-win32-8414b8e811c0f8934beb1eb137af577641bb1ae24cffcfa7c47fefffaf50f79d.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/vscode-win32-652d21c32f78e553e2257b5ba8e8023cd880452973f7238804f969e1bf9fda63.zip"
         }
       ],
       "installRelPath": "scripts/windows/vscode.ps1",
       "gatedFiles": {
-        "claude-code.vsix": "95790e635b9c3c417b55731082fb4a6be7f24246afa1322cc86ff945d311629a",
-        "vscode-language-pack-ru.vsix": "ee129799b773b2e7c41ae760697e1ddd9effa9049fd052c311d2742efa5e758d",
-        "vscode-setup.exe": "45eaa6c8e032d0899ae0df14f65803287f682db3c306e0d9e8f66663a5d549b6"
+        "claude-code.vsix": "a81545f9526aae96ead6dffd36ce3f6d8a2ac90f998d834833e0ceb7aa8cdfe3",
+        "vscode-language-pack-ru.vsix": "61c240467f2e202cab56438e6bb0a11b8d6db352a44e2aa2ef6747d4205024ad",
+        "vscode-setup.exe": "d83d74ea0a886445c3860b73c7d4ca2ee8c346e89540f0419b4e122f9bb8f4da"
       },
       "platform": "win32"
     },
     {
       "remoteId": "cursor",
       "name": "Cursor",
-      "sizeBytes": 208483368,
-      "sha256": "dfd4573a400eae895d8887432a5c4400d89eeae56c0f6c4323966c6761bb25dc",
+      "sizeBytes": 179193328,
+      "sha256": "a2a0c415da171534bac27d971e07810b668762a382401b1bbb6c6fbd0753e222",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/cursor-win32-dfd4573a400eae895d8887432a5c4400d89eeae56c0f6c4323966c6761bb25dc.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/cursor-win32-a2a0c415da171534bac27d971e07810b668762a382401b1bbb6c6fbd0753e222.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/cursor-win32-dfd4573a400eae895d8887432a5c4400d89eeae56c0f6c4323966c6761bb25dc.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/cursor-win32-a2a0c415da171534bac27d971e07810b668762a382401b1bbb6c6fbd0753e222.zip"
         }
       ],
       "installRelPath": "scripts/windows/cursor.ps1",
       "gatedFiles": {
-        "cursor-setup.exe": "897da1a8d88d81bb4887d85469b305965cb168d968b70affcf40eac8476d1bed"
+        "cursor-setup.exe": "0ddcae271d2080a0f57a4764bdbbdfd2862078389bd015592ce48519e2861daf"
       },
       "platform": "win32"
     },
     {
       "remoteId": "claude",
       "name": "Claude Code CLI (npm-cache)",
-      "sizeBytes": 192605316,
-      "sha256": "c7213a347022f392ba8edc200da8e3d5043334f11e5223ebf8a96de3d19d1ccf",
+      "sizeBytes": 169808554,
+      "sha256": "3e2bac00ce223f5e13eaf834970e908905b32ad2f6351e79d96fbcce5f7df8b9",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/claude-win32-c7213a347022f392ba8edc200da8e3d5043334f11e5223ebf8a96de3d19d1ccf.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/claude-win32-3e2bac00ce223f5e13eaf834970e908905b32ad2f6351e79d96fbcce5f7df8b9.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/claude-win32-c7213a347022f392ba8edc200da8e3d5043334f11e5223ebf8a96de3d19d1ccf.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/claude-win32-3e2bac00ce223f5e13eaf834970e908905b32ad2f6351e79d96fbcce5f7df8b9.zip"
         }
       ],
       "installRelPath": "scripts/windows/claude.ps1",
@@ -166,59 +166,57 @@
     },
     {
       "remoteId": "nomad",
-      "name": "Nomad Desktop v0.23.6 (Electron app + core + 19 RU MCPs + 152-FZ)",
-      "sizeBytes": 245047105,
-      "sha256": "0fcfc462e1c6f3f0c78981389e0d45d899fbae9b45d2e038ef1364d221fd416a",
+      "name": "Nomad Desktop v1.0.8 (Electron app + core + 19 RU MCPs + 152-FZ)",
+      "sizeBytes": 271260390,
+      "sha256": "f558537439485c6b33653ea7895ff700e1518408e604e223ccbf4f1e558ba8b8",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/nomad-win32-0fcfc462e1c6f3f0c78981389e0d45d899fbae9b45d2e038ef1364d221fd416a.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/nomad-win32-f558537439485c6b33653ea7895ff700e1518408e604e223ccbf4f1e558ba8b8.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/nomad-win32-0fcfc462e1c6f3f0c78981389e0d45d899fbae9b45d2e038ef1364d221fd416a.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/nomad-win32-f558537439485c6b33653ea7895ff700e1518408e604e223ccbf4f1e558ba8b8.zip"
         }
       ],
       "installRelPath": "scripts/windows/nomad.ps1",
       "gatedFiles": {
-        "nomad-desktop.sha256": "4679988f64f2d7982ec48cb9199d6c59aad222efaedc5ea8355956e52ede41f1"
+        "nomad-desktop.sha256": "ce154c11b23b90efe5b3d4539d329066c26cb08b0e9775777e1c406f78ff7ab2"
       },
-      "platform": "win32",
-      "updatedAt": "2026-12-03T01:54:35Z"
+      "platform": "win32"
     },
     {
       "remoteId": "config",
       "name": "Claude config pack",
-      "sizeBytes": 184630285,
-      "sha256": "e4667d13ec5de0486c17484ed8e31319e4331e7f98ce7b307f69d1fc07402ac0",
+      "sizeBytes": 184594502,
+      "sha256": "46d3689a1cc06bdf66f10773050e1e8a05cfb98ee6aa5ffac29d8ee344723955",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/config-win32-e4667d13ec5de0486c17484ed8e31319e4331e7f98ce7b307f69d1fc07402ac0.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/config-win32-46d3689a1cc06bdf66f10773050e1e8a05cfb98ee6aa5ffac29d8ee344723955.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/config-win32-e4667d13ec5de0486c17484ed8e31319e4331e7f98ce7b307f69d1fc07402ac0.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/config-win32-46d3689a1cc06bdf66f10773050e1e8a05cfb98ee6aa5ffac29d8ee344723955.zip"
         }
       ],
       "installRelPath": "scripts/windows/config.ps1",
       "gatedFiles": {},
-      "platform": "win32",
-      "updatedAt": "2026-12-03T01:55:21Z"
+      "platform": "win32"
     },
     {
       "remoteId": "pydeps",
       "name": "Python + wheels (pydeps)",
-      "sizeBytes": 186727296,
-      "sha256": "45c3da957413c283559d92fda1e00346dff0d5817790d47b417388ffa1070083",
+      "sizeBytes": 188726828,
+      "sha256": "f7581c78b595cec04c0bcf29e9145ab765dd383071f411dfe3d4a9ad9979b306",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/pydeps-win32-45c3da957413c283559d92fda1e00346dff0d5817790d47b417388ffa1070083.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/pydeps-win32-f7581c78b595cec04c0bcf29e9145ab765dd383071f411dfe3d4a9ad9979b306.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/pydeps-win32-45c3da957413c283559d92fda1e00346dff0d5817790d47b417388ffa1070083.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/pydeps-win32-f7581c78b595cec04c0bcf29e9145ab765dd383071f411dfe3d4a9ad9979b306.zip"
         }
       ],
       "installRelPath": "scripts/windows/pydeps.ps1",
@@ -230,21 +228,21 @@
     {
       "remoteId": "extension",
       "name": "VS Code extensions (Claude Code + шрифт)",
-      "sizeBytes": 197093541,
-      "sha256": "c7199589f2fc9a9753ceecd3107a14cdabbea1649f96c4a8465cae0d940827b2",
+      "sizeBytes": 183761941,
+      "sha256": "7978b15029b85316f9bc82132db1a461d3f5f76e9841833a8ce2e449da177939",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/extension-win32-c7199589f2fc9a9753ceecd3107a14cdabbea1649f96c4a8465cae0d940827b2.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/extension-win32-7978b15029b85316f9bc82132db1a461d3f5f76e9841833a8ce2e449da177939.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/extension-win32-c7199589f2fc9a9753ceecd3107a14cdabbea1649f96c4a8465cae0d940827b2.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/extension-win32-7978b15029b85316f9bc82132db1a461d3f5f76e9841833a8ce2e449da177939.zip"
         }
       ],
       "installRelPath": "scripts/windows/extension.ps1",
       "gatedFiles": {
-        "claude-code.vsix": "95790e635b9c3c417b55731082fb4a6be7f24246afa1322cc86ff945d311629a",
+        "claude-code.vsix": "a81545f9526aae96ead6dffd36ce3f6d8a2ac90f998d834833e0ceb7aa8cdfe3",
         "JetBrainsMono-Regular.ttf": "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f"
       },
       "platform": "win32"
@@ -377,36 +375,36 @@
     {
       "remoteId": "nomad",
       "platform": "darwin",
-      "name": "Nomad Clean v0.23.6 (macOS core + web UI + 19 RU MCPs + 152-FZ)",
+      "name": "Nomad Clean v1.0.8 (macOS core + web UI + 19 RU MCPs + 152-FZ)",
       "installRelPath": "scripts/macos/nomad.sh",
-      "sha256": "e1b7258f35aa7416c31a32468ca5154992413e70b1b0b40eb0b8ae19b2a130c7",
-      "sizeBytes": 57069005,
+      "sha256": "1d467a9d849c3ac3f054a85ad4dd1d675f9c8977d45054543cd99d17b5d9d8f9",
+      "sizeBytes": 82510893,
       "mirrors": [
         {
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/nomad-darwin-e1b7258f35aa7416c31a32468ca5154992413e70b1b0b40eb0b8ae19b2a130c7.zip",
-          "host": "regru"
+          "host": "regru",
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/nomad-darwin-1d467a9d849c3ac3f054a85ad4dd1d675f9c8977d45054543cd99d17b5d9d8f9.zip"
         },
         {
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/nomad-darwin-e1b7258f35aa7416c31a32468ca5154992413e70b1b0b40eb0b8ae19b2a130c7.zip",
-          "host": "yandex"
+          "host": "yandex",
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/nomad-darwin-1d467a9d849c3ac3f054a85ad4dd1d675f9c8977d45054543cd99d17b5d9d8f9.zip"
         }
       ],
       "gatedFiles": {},
-      "updatedAt": "2026-12-03T01:52:00Z"
+      "updatedAt": "2026-12-22T15:07:22Z"
     },
     {
       "remoteId": "config",
       "name": "Claude config pack",
-      "sizeBytes": 184756332,
-      "sha256": "9cc37de466421f934e9f7cfa6e2248917819b80dcf140ee0afdf8646a56e121d",
+      "sizeBytes": 184594502,
+      "sha256": "53265c4c52a7461421d279ca118a7011d438a7870dd11a15f9311fa20d85f446",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/config-darwin-9cc37de466421f934e9f7cfa6e2248917819b80dcf140ee0afdf8646a56e121d.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/config-darwin-53265c4c52a7461421d279ca118a7011d438a7870dd11a15f9311fa20d85f446.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/config-darwin-9cc37de466421f934e9f7cfa6e2248917819b80dcf140ee0afdf8646a56e121d.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/config-darwin-53265c4c52a7461421d279ca118a7011d438a7870dd11a15f9311fa20d85f446.zip"
         }
       ],
       "installRelPath": "scripts/macos/config.sh",
@@ -460,21 +458,21 @@
     {
       "remoteId": "handy",
       "name": "Handy (голосовой ввод)",
-      "sizeBytes": 17427184,
-      "sha256": "1bd11901bb1dbc2d81d5a2f621504ba25434f60e51b2b95fb9f4f2698c0dd1ab",
+      "sizeBytes": 17198285,
+      "sha256": "7ac009fa39fec1814103b859941db0a29532365a217c58ec742050e4f5cbe7d1",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/handy-win32-1bd11901bb1dbc2d81d5a2f621504ba25434f60e51b2b95fb9f4f2698c0dd1ab.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/handy-win32-7ac009fa39fec1814103b859941db0a29532365a217c58ec742050e4f5cbe7d1.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/handy-win32-1bd11901bb1dbc2d81d5a2f621504ba25434f60e51b2b95fb9f4f2698c0dd1ab.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/handy-win32-7ac009fa39fec1814103b859941db0a29532365a217c58ec742050e4f5cbe7d1.zip"
         }
       ],
       "installRelPath": "scripts/windows/handy.ps1",
       "gatedFiles": {
-        "handy-setup.exe": "2ba683434110fbda3ea68e244fe2ae2d49fa639b8a2d46790bec67e57c6e280c"
+        "handy-setup.exe": "aefe94ed92b2caa89813827fbc08e230b2809edda9c381a0f7e576353d7d437a"
       },
       "platform": "win32"
     },
@@ -503,16 +501,16 @@
     {
       "remoteId": "hermes",
       "name": "Hermes Agent (офлайн-бандл: исходник + колёса + скиллы)",
-      "sizeBytes": 260567309,
-      "sha256": "ad346a5f93193a1f4d03522f0daf3fd855311d7a690c28a6c44051e1d23851e6",
+      "sizeBytes": 289301834,
+      "sha256": "fa1a8bb096e765032329f793ed18a50e7fc60b869b97641826e33c5b0f26fb5d",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/hermes-win32-ad346a5f93193a1f4d03522f0daf3fd855311d7a690c28a6c44051e1d23851e6.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/hermes-win32-fa1a8bb096e765032329f793ed18a50e7fc60b869b97641826e33c5b0f26fb5d.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/hermes-win32-ad346a5f93193a1f4d03522f0daf3fd855311d7a690c28a6c44051e1d23851e6.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/hermes-win32-fa1a8bb096e765032329f793ed18a50e7fc60b869b97641826e33c5b0f26fb5d.zip"
         }
       ],
       "installRelPath": "scripts/windows/hermes.ps1",
@@ -522,16 +520,16 @@
     {
       "remoteId": "openclaw",
       "name": "OpenClaw (офлайн-бандл: npm-кэш CLI + Gateway)",
-      "sizeBytes": 260085187,
-      "sha256": "479a08559b8d9dd364bc86e5119f96d939ff21d0c0ef053d55d06f3a70f334da",
+      "sizeBytes": 296766044,
+      "sha256": "5ef63038e3a2cdcbb4c107fef24935f8a4b6b09232954126d0808bf93d938f9f",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/openclaw-win32-479a08559b8d9dd364bc86e5119f96d939ff21d0c0ef053d55d06f3a70f334da.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/openclaw-win32-5ef63038e3a2cdcbb4c107fef24935f8a4b6b09232954126d0808bf93d938f9f.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/openclaw-win32-479a08559b8d9dd364bc86e5119f96d939ff21d0c0ef053d55d06f3a70f334da.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/openclaw-win32-5ef63038e3a2cdcbb4c107fef24935f8a4b6b09232954126d0808bf93d938f9f.zip"
         }
       ],
       "installRelPath": "scripts/windows/openclaw.ps1",
@@ -541,16 +539,16 @@
     {
       "remoteId": "opencode",
       "name": "OpenCode CLI (офлайн-бандл)",
-      "sizeBytes": 361855091,
-      "sha256": "ef839d5a88eb9ff5251be532292509218daa4c37cbe50991b23ddfd23ba528f3",
+      "sizeBytes": 360235869,
+      "sha256": "8dfab11ae93ea985100b7f7bc1558df4fbca7989d47e8252551d7a214515ab67",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/opencode-win32-ef839d5a88eb9ff5251be532292509218daa4c37cbe50991b23ddfd23ba528f3.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/opencode-win32-8dfab11ae93ea985100b7f7bc1558df4fbca7989d47e8252551d7a214515ab67.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/opencode-win32-ef839d5a88eb9ff5251be532292509218daa4c37cbe50991b23ddfd23ba528f3.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/opencode-win32-8dfab11ae93ea985100b7f7bc1558df4fbca7989d47e8252551d7a214515ab67.zip"
         }
       ],
       "installRelPath": "scripts/windows/opencode.ps1",
@@ -560,16 +558,16 @@
     {
       "remoteId": "kimi-harness",
       "name": "Kimi Code (офлайн-бандл)",
-      "sizeBytes": 180111363,
-      "sha256": "3c83b0b9f594271a61bc7d373f69e8c0c57a36ee3fa82b596d4e5692979d57b5",
+      "sizeBytes": 181616533,
+      "sha256": "6e20f65d489f3e5fa46b6f350f8612a458749af343da9ecb42db6f3807dad521",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/kimi-harness-win32-3c83b0b9f594271a61bc7d373f69e8c0c57a36ee3fa82b596d4e5692979d57b5.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/kimi-harness-win32-6e20f65d489f3e5fa46b6f350f8612a458749af343da9ecb42db6f3807dad521.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/kimi-harness-win32-3c83b0b9f594271a61bc7d373f69e8c0c57a36ee3fa82b596d4e5692979d57b5.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/kimi-harness-win32-6e20f65d489f3e5fa46b6f350f8612a458749af343da9ecb42db6f3807dad521.zip"
         }
       ],
       "installRelPath": "scripts/windows/kimi-harness.ps1",
@@ -579,79 +577,79 @@
     {
       "remoteId": "hermes",
       "name": "Hermes Agent (офлайн-бандл: исходник + колёса + скиллы) (macOS)",
-      "sizeBytes": 260567309,
-      "sha256": "ad346a5f93193a1f4d03522f0daf3fd855311d7a690c28a6c44051e1d23851e6",
+      "sizeBytes": 289301834,
+      "sha256": "fa1a8bb096e765032329f793ed18a50e7fc60b869b97641826e33c5b0f26fb5d",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/hermes-win32-ad346a5f93193a1f4d03522f0daf3fd855311d7a690c28a6c44051e1d23851e6.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/hermes-win32-fa1a8bb096e765032329f793ed18a50e7fc60b869b97641826e33c5b0f26fb5d.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/hermes-win32-ad346a5f93193a1f4d03522f0daf3fd855311d7a690c28a6c44051e1d23851e6.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/hermes-win32-fa1a8bb096e765032329f793ed18a50e7fc60b869b97641826e33c5b0f26fb5d.zip"
         }
       ],
-      "installRelPath": "scripts/windows/hermes.ps1",
+      "installRelPath": "scripts/macos/hermes.sh",
       "gatedFiles": {},
       "platform": "darwin"
     },
     {
       "remoteId": "openclaw",
       "name": "OpenClaw (офлайн-бандл: npm-кэш CLI + Gateway) (macOS)",
-      "sizeBytes": 260085187,
-      "sha256": "479a08559b8d9dd364bc86e5119f96d939ff21d0c0ef053d55d06f3a70f334da",
+      "sizeBytes": 296766044,
+      "sha256": "5ef63038e3a2cdcbb4c107fef24935f8a4b6b09232954126d0808bf93d938f9f",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/openclaw-win32-479a08559b8d9dd364bc86e5119f96d939ff21d0c0ef053d55d06f3a70f334da.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/openclaw-win32-5ef63038e3a2cdcbb4c107fef24935f8a4b6b09232954126d0808bf93d938f9f.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/openclaw-win32-479a08559b8d9dd364bc86e5119f96d939ff21d0c0ef053d55d06f3a70f334da.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/openclaw-win32-5ef63038e3a2cdcbb4c107fef24935f8a4b6b09232954126d0808bf93d938f9f.zip"
         }
       ],
-      "installRelPath": "scripts/windows/openclaw.ps1",
+      "installRelPath": "scripts/macos/openclaw.sh",
       "gatedFiles": {},
       "platform": "darwin"
     },
     {
       "remoteId": "opencode",
       "name": "OpenCode CLI (офлайн-бандл) (macOS)",
-      "sizeBytes": 361855091,
-      "sha256": "ef839d5a88eb9ff5251be532292509218daa4c37cbe50991b23ddfd23ba528f3",
+      "sizeBytes": 360235869,
+      "sha256": "8dfab11ae93ea985100b7f7bc1558df4fbca7989d47e8252551d7a214515ab67",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/opencode-win32-ef839d5a88eb9ff5251be532292509218daa4c37cbe50991b23ddfd23ba528f3.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/opencode-win32-8dfab11ae93ea985100b7f7bc1558df4fbca7989d47e8252551d7a214515ab67.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/opencode-win32-ef839d5a88eb9ff5251be532292509218daa4c37cbe50991b23ddfd23ba528f3.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/opencode-win32-8dfab11ae93ea985100b7f7bc1558df4fbca7989d47e8252551d7a214515ab67.zip"
         }
       ],
-      "installRelPath": "scripts/windows/opencode.ps1",
+      "installRelPath": "scripts/macos/opencode.sh",
       "gatedFiles": {},
       "platform": "darwin"
     },
     {
       "remoteId": "kimi-harness",
       "name": "Kimi Code (офлайн-бандл) (macOS)",
-      "sizeBytes": 180111363,
-      "sha256": "3c83b0b9f594271a61bc7d373f69e8c0c57a36ee3fa82b596d4e5692979d57b5",
+      "sizeBytes": 181616533,
+      "sha256": "6e20f65d489f3e5fa46b6f350f8612a458749af343da9ecb42db6f3807dad521",
       "mirrors": [
         {
           "host": "regru",
-          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/kimi-harness-win32-3c83b0b9f594271a61bc7d373f69e8c0c57a36ee3fa82b596d4e5692979d57b5.zip"
+          "url": "https://s3.regru.cloud/hamidun-academy-materials/vibecoding-installer/kimi-harness-win32-6e20f65d489f3e5fa46b6f350f8612a458749af343da9ecb42db6f3807dad521.zip"
         },
         {
           "host": "yandex",
-          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/kimi-harness-win32-3c83b0b9f594271a61bc7d373f69e8c0c57a36ee3fa82b596d4e5692979d57b5.zip"
+          "url": "https://storage.yandexcloud.net/hamidun-installer-vendor/vibecoding-installer/kimi-harness-win32-6e20f65d489f3e5fa46b6f350f8612a458749af343da9ecb42db6f3807dad521.zip"
         }
       ],
-      "installRelPath": "scripts/windows/kimi-harness.ps1",
+      "installRelPath": "scripts/macos/kimi-harness.sh",
       "gatedFiles": {},
       "platform": "darwin"
     }
   ],
-  "updatedAt": "2026-12-03T01:55:21Z"
+  "updatedAt": "2026-12-22T15:07:22Z"
 }

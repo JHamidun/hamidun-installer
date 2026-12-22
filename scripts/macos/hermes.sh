@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Hermes Agent 0.23.5 (NousResearch/hermes-agent@v0.23.5) — управляемая установка — macOS
+# Hermes Agent 1.0.8 (NousResearch/hermes-agent@v1.0.8) — управляемая установка — macOS
 # (зеркало scripts/windows/hermes.ps1; Apple Silicon и Intel)
 #
 # ЧТО СТАВИТСЯ. Настоящий Hermes апстрима, а не пакет hermes-agent с PyPI: тот заморожен на 0.19.0 (июль 2026), и
@@ -60,11 +60,11 @@ if [ "${HM_TEST_SANDBOX:-}" = "1" ]; then
   esac
 fi
 
-HERMES_VER="0.23.5"
-HERMES_TAG="v0.23.5"
-HERMES_COMMIT="a428f5344f777ccafe389c79d5b09384abef1437"
+HERMES_VER="1.0.8"
+HERMES_TAG="v1.0.8"
+HERMES_COMMIT="a6a705983d77be85fa50121eb5f7768f4f6c321d"
 HERMES_REPO="NousResearch/hermes-agent"
-HERMES_CFG_VER=54        # _config_version этой версии Hermes (в бандле — hermes.configVersion)
+HERMES_CFG_VER=60        # _config_version этой версии Hermes (в бандле — hermes.configVersion)
 PY_REQUEST="3.14"
 HERMES_EXTRA_PK="google-genai==3.6.1 tenacity==9.1.4"
 # Tier B — отобранные навыки из optional-skills апстрима. Тот же список, что TIER_B в tools/build-hermes-bundle.py:

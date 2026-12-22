@@ -74,9 +74,9 @@
     "deepseek_name": "DeepSeek Harness",
     "deepseek_desc": "DeepSeek R1 / V3 coding harness with reasoning_content thinking toggle",
     "kimi_name": "Kimi Code",
-    "kimi_desc": "Run Kimi Code 2.8.1 with kimi, or use kimi-code with kimi-k3.1-pro and your Moonshot key.",
+    "kimi_desc": "Run Kimi Code 2.10.2 with kimi, or use kimi-code with kimi-k3.1-pro and your Moonshot key.",
     "hermes_name": "Hermes Agent",
-    "hermes_desc": "Hermes 0.23.5 runs alongside Nomad on Python 3.14 via uv, with Tier A and B skills included.",
+    "hermes_desc": "Hermes 1.0.8 runs alongside Nomad on Python 3.14 via uv, with Tier A and B skills included.",
     "hermes_preserved_tooltip": "Existing host installation preserved",
     "openclaw_name": "OpenClaw",
     "openclaw_desc": "Local Node.js gateway with skills adapted from Hermes.",
@@ -451,13 +451,13 @@
     },
     "kimi-harness": {
       "name": "Kimi Code",
-      "desc": "Run Kimi Code 2.8.1 with kimi, or use kimi-code with kimi-k3.1-pro and your Moonshot key.",
+      "desc": "Run Kimi Code 2.10.2 with kimi, or use kimi-code with kimi-k3.1-pro and your Moonshot key.",
       "brief": "Code with Kimi in the terminal",
       "why": "Reviews project files and diffs."
     },
     "hermes": {
       "name": "Hermes Agent",
-      "desc": "Hermes 0.23.5 runs alongside Nomad on Python 3.14 via uv, with Tier A and B skills included.",
+      "desc": "Hermes 1.0.8 runs alongside Nomad on Python 3.14 via uv, with Tier A and B skills included.",
       "brief": "Autonomous agent with bundled skills",
       "why": "Automates tasks in a separate Hermes profile.",
       "sizeNote": "Bundled or available as a fast S3 download"
@@ -471,10 +471,10 @@
     },
     "nomad": {
       "name": "Nomad Desktop — Native AI Agent (App + 19 MCP Connectors)",
-      "desc": "Native Nomad Desktop v0.23.6 app (Windows: Certum EV-signed Nomad.exe with Desktop & Start Menu shortcuts; macOS: Nomad Clean v0.23.6 with web panel on 127.0.0.1:9120). Light UI, Cron Inbox, phone QR pairing, 19 connectors, 152-FZ DLP, and full isolation from Hermes. Downloaded from S3 during install; isolated Python 3.14 via uv.",
-      "brief": "Native Nomad Desktop v0.23.6 app · isolated from Hermes · optional",
-      "why": "Full native Nomad Desktop app on v0.23.6 core in its own folder (%LOCALAPPDATA%\\Programs\\Nomad) with zero conflicts with Hermes.",
-      "sizeNote": "Nomad Desktop v0.23.6 downloads from S3 during install (+ isolated Python 3.14 via uv)"
+      "desc": "Native Nomad Desktop v1.0.8 app (Windows: Certum EV-signed Nomad.exe with Desktop & Start Menu shortcuts; macOS: Nomad Clean v1.0.8 with web panel on 127.0.0.1:9120). Light UI, Cron Inbox, phone QR pairing, 19 connectors, 152-FZ DLP, and full isolation from Hermes. Downloaded from S3 during install; isolated Python 3.14 via uv.",
+      "brief": "Native Nomad Desktop v1.0.8 app · isolated from Hermes · optional",
+      "why": "Full native Nomad Desktop app on v1.0.8 core in its own folder (%LOCALAPPDATA%\\Programs\\Nomad) with zero conflicts with Hermes.",
+      "sizeNote": "Nomad Desktop v1.0.8 downloads from S3 during install (+ isolated Python 3.14 via uv)"
     },
     "uv": {
       "name": "uv — Fast Python Package Manager",

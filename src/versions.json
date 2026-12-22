@@ -1,32 +1,32 @@
 {
-  "updatedAt": "2026-12-01",
+  "updatedAt": "2026-12-22",
   "runtimes": {
     "git": "2.56.1.2",
-    "node": "24.23.0",
+    "node": "24.24.0",
     "python": "3.12.10",
-    "uv": "0.13.10",
-    "claudeCode": "2.1.333",
-    "codexCli": "0.172.0",
-    "gh": "2.106.0",
+    "uv": "0.14.0",
+    "claudeCode": "2.1.354",
+    "codexCli": "0.179.0",
+    "gh": "2.108.0",
     "ripgrep": "16.0.0",
     "ffmpeg": "9.1",
-    "handy": "0.10.2",
-    "vscode": "1.148.0",
-    "cursor": "3.32.24",
-    "extension": "2.1.333",
+    "handy": "0.10.3",
+    "vscode": "1.151.1",
+    "cursor": "3.35.11",
+    "extension": "2.1.354",
     "mascot": "0.9.1"
   },
   "nomad": {
-    "version": "0.23.6",
-    "displayVersion": "0.23.6+2",
-    "commit": "3d4cccc6f0e3692d45bb724814f8d8fdb9c428dc",
+    "version": "1.0.8",
+    "displayVersion": "1.0.8+21",
+    "commit": "f97eee050dd40d4e93192a0387a6d5a84d29f32a",
     "desktopApp": true,
     "python": "3.14",
     "cloudApi": "https://cp.nomadnet.ai/v1"
   },
   "hermes": {
-    "version": "0.23.5",
-    "package": "NousResearch/hermes-agent@v0.23.5",
+    "version": "1.0.8",
+    "package": "NousResearch/hermes-agent@v1.0.8",
     "safeHarness": true,
     "python": "3.14"
   },
@@ -34,19 +34,19 @@
     "aiMemory": "1.0.0",
     "localDecision": "1.0.0",
     "localDecisionModel": "Xenova/paraphrase-multilingual-MiniLM-L12-v2@2c4055b1",
-    "codex": "0.172.0",
+    "codex": "0.179.0",
     "deepseek": "1.0.0",
     "deepseekModel": "deepseek-flash",
     "kimi": "1.1.0",
     "kimiModel": "kimi-k3.1-pro",
-    "hermes": "0.23.5",
-    "openclaw": "2026.11.12",
-    "opencode": "2.4.3",
-    "kimiCode": "2.8.1"
+    "hermes": "1.0.8",
+    "openclaw": "2026.12.17",
+    "opencode": "2.6.6",
+    "kimiCode": "2.10.2"
   },
   "configPack": {
     "repo": "https://github.com/JHamidun/claude-code-config-pack",
-    "commit": "59ae877dbf666ea94eb3069c3d62e2b014e69c9f",
+    "commit": "8127edcce0e2828e545195f115d59a7887553e24",
     "skillsCount": 330
   }
 }

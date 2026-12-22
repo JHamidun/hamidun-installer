@@ -74,9 +74,9 @@
     "deepseek_name": "محرك DeepSeek",
     "deepseek_desc": "محرك برمجة DeepSeek R1 / V3 مع خيار التفكير الاستدلالي (reasoning_content)",
     "kimi_name": "Kimi Code",
-    "kimi_desc": "شغّل Kimi Code 2.8.1 بالأمر kimi، أو استخدم kimi-code مع النموذج kimi-k3.1-pro ومفتاح Moonshot.",
+    "kimi_desc": "شغّل Kimi Code 2.10.2 بالأمر kimi، أو استخدم kimi-code مع النموذج kimi-k3.1-pro ومفتاح Moonshot.",
     "hermes_name": "Hermes Agent",
-    "hermes_desc": "يعمل Hermes 0.23.5 إلى جانب Nomad باستخدام Python 3.14 عبر uv، ويتضمن مهارات المستويين A وB.",
+    "hermes_desc": "يعمل Hermes 1.0.8 إلى جانب Nomad باستخدام Python 3.14 عبر uv، ويتضمن مهارات المستويين A وB.",
     "hermes_preserved_tooltip": "تم الحفاظ على تثبيت المضيف الحالي",
     "openclaw_name": "OpenClaw",
     "openclaw_desc": "بوابة محلية تعمل على Node.js مع مهارات مقتبسة من Hermes.",
@@ -451,13 +451,13 @@
     },
     "kimi-harness": {
       "name": "Kimi Code",
-      "desc": "شغّل Kimi Code 2.8.1 بالأمر kimi، أو استخدم kimi-code مع النموذج kimi-k3.1-pro ومفتاح Moonshot.",
+      "desc": "شغّل Kimi Code 2.10.2 بالأمر kimi، أو استخدم kimi-code مع النموذج kimi-k3.1-pro ومفتاح Moonshot.",
       "brief": "برمجة باستخدام Kimi في الطرفية",
       "why": "يراجع ملفات المشروع وتغييرات الشيفرة."
     },
     "hermes": {
       "name": "Hermes Agent",
-      "desc": "يعمل Hermes 0.23.5 إلى جانب Nomad باستخدام Python 3.14 عبر uv، ويتضمن مهارات المستويين A وB.",
+      "desc": "يعمل Hermes 1.0.8 إلى جانب Nomad باستخدام Python 3.14 عبر uv، ويتضمن مهارات المستويين A وB.",
       "brief": "وكيل مستقل بمهارات مدمجة",
       "why": "يؤتمت المهام في ملف تعريف مستقل لـ Hermes.",
       "sizeNote": "مدمج أو متاح للتنزيل السريع من S3"
@@ -471,10 +471,10 @@
     },
     "nomad": {
       "name": "Nomad Desktop — وكيل ذكاء اصطناعي أصلي (تطبيق + 19 MCP)",
-      "desc": "تطبيق سطح المكتب الأصلي Nomad Desktop v0.23.6 (Windows: ملف Nomad.exe موقّع Certum EV مع اختصار على سطح المكتب؛ macOS: Nomad Clean v0.23.6 مع لوحة ويب 127.0.0.1:9120). واجهة فاتحة، Cron Inbox، اقتران QR، عزل تام عن Hermes. يُحمَّل من S3 أثناء التثبيت مع Python 3.14 معزول عبر uv.",
-      "brief": "تطبيق Nomad Desktop v0.23.6 الأصلي · معزول عن Hermes · اختياري",
-      "why": "تطبيق سطح مكتب أصلي Nomad بنواة v0.23.6 في مجلد مستقل (%LOCALAPPDATA%\\Programs\\Nomad) دون أي تعارض مع Hermes.",
-      "sizeNote": "يُحمَّل Nomad Desktop v0.23.6 من S3 أثناء التثبيت (+ Python 3.14 عبر uv)"
+      "desc": "تطبيق سطح المكتب الأصلي Nomad Desktop v1.0.8 (Windows: ملف Nomad.exe موقّع Certum EV مع اختصار على سطح المكتب؛ macOS: Nomad Clean v1.0.8 مع لوحة ويب 127.0.0.1:9120). واجهة فاتحة، Cron Inbox، اقتران QR، عزل تام عن Hermes. يُحمَّل من S3 أثناء التثبيت مع Python 3.14 معزول عبر uv.",
+      "brief": "تطبيق Nomad Desktop v1.0.8 الأصلي · معزول عن Hermes · اختياري",
+      "why": "تطبيق سطح مكتب أصلي Nomad بنواة v1.0.8 في مجلد مستقل (%LOCALAPPDATA%\\Programs\\Nomad) دون أي تعارض مع Hermes.",
+      "sizeNote": "يُحمَّل Nomad Desktop v1.0.8 من S3 أثناء التثبيت (+ Python 3.14 عبر uv)"
     },
     "uv": {
       "name": "uv — مدير حزم Python فائق السرعة",

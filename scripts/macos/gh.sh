@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# GitHub CLI (gh) 2.106.0 — macOS
-# Официальный архив gh_2.106.0_macOS_<arm64|amd64>.zip скачивается во временный каталог, его SHA-256 сверяется с
+# GitHub CLI (gh) 2.108.0 — macOS
+# Официальный архив gh_2.108.0_macOS_<arm64|amd64>.zip скачивается во временный каталог, его SHA-256 сверяется с
 # закреплённым значением ДО распаковки (fail-closed: не совпал — ничего не распаковано, exit 1). Версия и хэш
 # закреплены, поэтому Homebrew здесь не участвует: brew поставил бы ту версию, что у него сегодня.
 # Бинарь — в ~/.local/bin (в PATH новых терминалов через ~/.zprofile и ~/.zshrc, без дублей), маркер владения
@@ -17,10 +17,10 @@ DRY="${HM_DRY_RUN:-}"
 REPAIR=""
 case ",${HM_REPAIR:-}," in *,1,*|*,gh,*) REPAIR=1 ;; esac
 
-GH_VER="2.106.0"
+GH_VER="2.108.0"
 case "$(arch_tag)" in
-  arm64) GH_ARCH="arm64"; GH_SHA256="22b2b723dfbc69b6022b1b08604ff51c0db5aa8b6774b4ced1a47b8413a995d6" ;;
-  *)     GH_ARCH="amd64"; GH_SHA256="f43a04a5ffe0717e2e39d7591cbc50db24c6c38d09d0ea4998be27cd197758e3" ;;
+  arm64) GH_ARCH="arm64"; GH_SHA256="1d64e18a3b08c9c22109179b4c7e71efee59851afdcf36a67f0dbedbb77dc509" ;;
+  *)     GH_ARCH="amd64"; GH_SHA256="6cbee34b495083414c5d24539741b1cd0628ac96f8ee1007ca205f1a4a3f50c4" ;;
 esac
 GH_ASSET="gh_${GH_VER}_macOS_${GH_ARCH}.zip"
 URL="https://github.com/cli/cli/releases/download/v${GH_VER}/${GH_ASSET}"

@@ -74,9 +74,9 @@
     "deepseek_name": "DeepSeek Harness",
     "deepseek_desc": "DeepSeek R1 / V3 coding harness с переключателем режима рассуждений (reasoning_content)",
     "kimi_name": "Kimi Code",
-    "kimi_desc": "Команда kimi запускает Kimi Code 2.8.1. Для kimi-code с моделью kimi-k3.1-pro нужен ключ Moonshot.",
+    "kimi_desc": "Команда kimi запускает Kimi Code 2.10.2. Для kimi-code с моделью kimi-k3.1-pro нужен ключ Moonshot.",
     "hermes_name": "Hermes Agent",
-    "hermes_desc": "Hermes 0.23.5 работает отдельно от Nomad на Python 3.14 через uv. Навыки уровней A и B входят в комплект.",
+    "hermes_desc": "Hermes 1.0.8 работает отдельно от Nomad на Python 3.14 через uv. Навыки уровней A и B входят в комплект.",
     "hermes_preserved_tooltip": "Existing host installation preserved",
     "openclaw_name": "OpenClaw",
     "openclaw_desc": "Локальный шлюз OpenClaw на Node.js с адаптированными навыками Hermes.",
@@ -451,13 +451,13 @@
     },
     "kimi-harness": {
       "name": "Kimi Code",
-      "desc": "Команда kimi запускает Kimi Code 2.8.1. Для kimi-code с моделью kimi-k3.1-pro нужен ключ Moonshot.",
+      "desc": "Команда kimi запускает Kimi Code 2.10.2. Для kimi-code с моделью kimi-k3.1-pro нужен ключ Moonshot.",
       "brief": "Работа с кодом через Kimi",
       "why": "Разбирает файлы и изменения в проекте."
     },
     "hermes": {
       "name": "Hermes Agent",
-      "desc": "Hermes 0.23.5 работает отдельно от Nomad на Python 3.14 через uv. Навыки уровней A и B входят в комплект.",
+      "desc": "Hermes 1.0.8 работает отдельно от Nomad на Python 3.14 через uv. Навыки уровней A и B входят в комплект.",
       "brief": "Автономный агент с готовыми навыками",
       "why": "Автоматизирует задачи в отдельном профиле Hermes.",
       "sizeNote": "В комплекте или быстрой загрузкой с S3"
@@ -471,10 +471,10 @@
     },
     "nomad": {
       "name": "Nomad Desktop — приватный AI-агент (приложение + 19 РФ MCP)",
-      "desc": "Нативное десктоп-приложение Nomad Desktop v0.23.6 (Windows: подписанное Certum EV окно Nomad.exe с ярлыком на Рабочем столе и в Пуск; macOS: Nomad Clean v0.23.6 с локальным дашбордом 127.0.0.1:9120). Приватный автономный AI-агент: доступ к любой нейросети по API-ключу или ключу Nomad, работа без VPN, светлый интерфейс, Cron Inbox, QR-пейринг с телефоном, 19 коннекторов РФ и политика 152-ФЗ; команда nmd. Ставится изолированно в %LOCALAPPDATA%\\Programs\\Nomad без конфликтов с другими агентами. Скачивается с S3 при установке; Python 3.14 и зависимости ставятся изолированно через uv.",
-      "brief": "Нативное приложение Nomad Desktop v0.23.6 (закрытая бета) · можно снять",
-      "why": "Настоящее десктопное приложение Nomad на ядре v0.23.6 в отдельной папке (%LOCALAPPDATA%\\Programs\\Nomad) без конфликтов с другими агентами: доступ к нейросетям без VPN, 19 коннекторов РФ и защита 152-ФЗ.",
-      "sizeNote": "Nomad Desktop v0.23.6 докачивается с S3 при установке (+ Python 3.14 и библиотеки через uv)"
+      "desc": "Нативное десктоп-приложение Nomad Desktop v1.0.8 (Windows: подписанное Certum EV окно Nomad.exe с ярлыком на Рабочем столе и в Пуск; macOS: Nomad Clean v1.0.8 с локальным дашбордом 127.0.0.1:9120). Приватный автономный AI-агент: доступ к любой нейросети по API-ключу или ключу Nomad, работа без VPN, светлый интерфейс, Cron Inbox, QR-пейринг с телефоном, 19 коннекторов РФ и политика 152-ФЗ; команда nmd. Ставится изолированно в %LOCALAPPDATA%\\Programs\\Nomad без конфликтов с другими агентами. Скачивается с S3 при установке; Python 3.14 и зависимости ставятся изолированно через uv.",
+      "brief": "Нативное приложение Nomad Desktop v1.0.8 (закрытая бета) · можно снять",
+      "why": "Настоящее десктопное приложение Nomad на ядре v1.0.8 в отдельной папке (%LOCALAPPDATA%\\Programs\\Nomad) без конфликтов с другими агентами: доступ к нейросетям без VPN, 19 коннекторов РФ и защита 152-ФЗ.",
+      "sizeNote": "Nomad Desktop v1.0.8 докачивается с S3 при установке (+ Python 3.14 и библиотеки через uv)"
     },
     "uv": {
       "name": "uv — быстрый менеджер Python",

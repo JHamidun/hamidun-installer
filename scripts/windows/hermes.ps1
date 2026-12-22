@@ -1,4 +1,4 @@
-﻿# Hermes Agent 0.23.5 (NousResearch/hermes-agent@v0.23.5) — управляемая установка — Windows
+﻿# Hermes Agent 1.0.8 (NousResearch/hermes-agent@v1.0.8) — управляемая установка — Windows
 #
 # ЧТО СТАВИТСЯ. Настоящий Hermes апстрима, а не пакет hermes-agent с PyPI: тот заморожен на 0.19.0 (июль 2026), и
 # собирать колесо из исходников апстрим запрещает. Поддерживаемая форма — дерево исходников закреплённого коммита,
@@ -68,11 +68,11 @@ $DRY = [bool]$env:HM_DRY_RUN
 # не переставляет соседние.
 $REPAIR = ($env:HM_REPAIR -eq '1') -or ((',' + [string]$env:HM_REPAIR + ',') -match ',hermes,')
 
-$HermesVer     = '0.23.5'
-$HermesTag     = 'v0.23.5'
-$HermesCommit  = 'a428f5344f777ccafe389c79d5b09384abef1437'
+$HermesVer     = '1.0.8'
+$HermesTag     = 'v1.0.8'
+$HermesCommit  = 'a6a705983d77be85fa50121eb5f7768f4f6c321d'
 $HermesRepo    = 'NousResearch/hermes-agent'
-$HermesCfgVer  = 54          # _config_version этой версии Hermes (в бандле — manifest.hermes.configVersion)
+$HermesCfgVer  = 60          # _config_version этой версии Hermes (в бандле — manifest.hermes.configVersion)
 $PyRequest     = '3.14'
 $HermesExtras  = @('all', 'anthropic', 'edge-tts')
 $HermesExtraPk = @('google-genai==3.6.1', 'tenacity==9.1.4')

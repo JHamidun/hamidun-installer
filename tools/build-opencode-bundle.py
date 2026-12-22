@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Build vendor/opencode-bundle: the official OpenCode v2.4.3 standalone CLI archives for offline / S3 delivery.
+"""Build vendor/opencode-bundle: the official OpenCode v2.6.6 standalone CLI archives for offline / S3 delivery.
 
 Fetches ``opencode-windows-x64.zip``, ``opencode-darwin-arm64.zip`` and ``opencode-darwin-x64.zip`` from the
-``anomalyco/opencode`` release ``v2.4.3``, verifies each archive against the release's official ``SHA256SUMS``
+``anomalyco/opencode`` release ``v2.6.6``, verifies each archive against the release's official ``SHA256SUMS``
 AND against the SHA-256 pinned below (the same values scripts/windows/opencode.ps1 and scripts/macos/opencode.sh
 verify at install time), then writes ``bundle-manifest.json`` and a bundle-level ``SHA256SUMS``.
 
@@ -30,7 +30,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION = "2.4.3"
+VERSION = "2.6.6"
 REPO = "anomalyco/opencode"
 BASE_URL = "https://github.com/%s/releases/download/v%s" % (REPO, VERSION)
 COMPONENT = "opencode"
@@ -38,14 +38,14 @@ COMPONENT = "opencode"
 # platform -> (asset, archive sha256 from the release SHA256SUMS, archive bytes, binary inside, binary sha256, binary bytes)
 ASSETS = {
     "win32-x64": ("opencode-windows-x64.zip",
-                  "4b78df40b66b70bb1f7c02690294d4a0467c38f4563b2f35309b402bc77ad92d", 132301057,
-                  "opencode.exe", "fe1f4ea81aae4936aa0c0a8f83c921fe8284aedc50ab23e64c987e2c65b00f1a", 278918024),
+                  "27c459b7507a9d1c9177130113ddfc030dd2002a6377492a619eb0d8719bed02", 131844363,
+                  "opencode.exe", "0288c42bedd7c7694e382157f9cbb1b1ea98881b90247ba6c993eed02539cb9b", 273736584),
     "darwin-arm64": ("opencode-darwin-arm64.zip",
-                     "81a7abcf4587e2d48ff814206a41ae9ff3937efec155eb4e74d4ba034e678233", 114965807,
-                     "opencode", "2e6df47d81d3e5783a4d559ae9d502efe6f62c0a29a9497daa931106366c10f8", 240574528),
+                     "bb743972e90a818371c432e7076646b7fb2872b94c8b3ebd31717de4c636253d", 114364389,
+                     "opencode", "6cf372013e95085a93ebfad70addd126c32fa7c4792d3c933021fb38f158756f", 235042336),
     "darwin-x64": ("opencode-darwin-x64.zip",
-                   "59b31589021b96f6817e04c6e4d0ca5ee929233a39e11aec35f1fb89b8277aac", 115157388,
-                   "opencode", "524fac8caf2b0c5c07c80b865e48bbfa9c64fd34e5ad085fe6b76d86de348d63", 243325280),
+                   "2a428599e550cfd22b70a761c16d06b83f3e77f60ff6e136457e9bff33131caa", 114622692,
+                   "opencode", "692324ea871740db7ab504ee822595bcafe7fa9ded59fd257059148adcc0f360", 238173536),
 }
 REPO_ROOT = Path(__file__).resolve().parent.parent
 

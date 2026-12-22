@@ -5,7 +5,7 @@
 #    через ~/.zprofile и ~/.zshrc, без дублей). Модель по умолчанию — kimi-k3.1-pro; --fast / --highspeed —
 #    kimi-k3.1-pro-highspeed; запасная — kimi-k3. config.json хранит API-ключ человека: существующий НЕ
 #    перезаписывается (и при починке тоже), права — 600.
-# 2. Официальный Kimi Code CLI 2.8.1 (MoonshotAI/kimi-code, один файл kimi, Node не нужен) → ~/.local/bin/kimi.
+# 2. Официальный Kimi Code CLI 2.10.2 (MoonshotAI/kimi-code, один файл kimi, Node не нужен) → ~/.local/bin/kimi.
 #    Архив kimi-code-darwin-<arm64|x64>.tar.gz берётся из докачанного или вшитого набора (HM_REMOTE_CACHE или
 #    HM_VENDOR, папка kimi-bundle), иначе — с релиза GitHub. В обоих случаях SHA-256 архива сверяется с закреплённым
 #    значением ДО распаковки, а SHA-256 самого kimi — с контрольной суммой из официального manifest.json релиза ПОСЛЕ
@@ -40,15 +40,15 @@ if [ -n "$TEST" ]; then
 fi
 
 KIMI_MODEL="kimi-k3.1-pro"
-KIMI_VER="2.8.1"
-# <архив>.sha256 релиза @moonshot-ai/kimi-code@2.8.1 и platforms.<арх>.checksum из его manifest.json (сам файл kimi).
+KIMI_VER="2.10.2"
+# <архив>.sha256 релиза @moonshot-ai/kimi-code@2.10.2 и platforms.<арх>.checksum из его manifest.json (сам файл kimi).
 case "$(arch_tag)" in
   arm64) KIMI_ARCH="arm64"
-         KIMI_SHA256="39582deb22cb9c5a2127b3cfea28816b0f928b3b8e5506cc3c7db8bbcebfae63"
-         KIMI_BIN_SHA256="3615f959e5fa46df1a46cedbe2be8628809a2977ca2c5ce1c0115fe40585e768" ;;
+         KIMI_SHA256="4dd93fc378c358e1f166b3b81e364999255fd48bb3ece71b584b81b06e562221"
+         KIMI_BIN_SHA256="a4943f39c3502e64d07c891dfe975d1123755b7c3ca8919d62ed84744b2fe177" ;;
   *)     KIMI_ARCH="x64"
-         KIMI_SHA256="96a171e93d224481f5b7f86d8fb6c78b51f035530518cd0046e64cca322f987a"
-         KIMI_BIN_SHA256="55b94927809f59bf3daae96f849b899141445d816230710e7006ebbc42eb3bdd" ;;
+         KIMI_SHA256="2d4adf96e199a3f8c685228733fb7c9569f95fc3a953f8da50a89e9cc1aa4c59"
+         KIMI_BIN_SHA256="be052422dca746bc7547906d00a5b7cd914a3f771c29b3c274f37e092459c9b1" ;;
 esac
 KIMI_ASSET="kimi-code-darwin-${KIMI_ARCH}.tar.gz"
 KIMI_URL="https://github.com/MoonshotAI/kimi-code/releases/download/%40moonshot-ai/kimi-code%40${KIMI_VER}/${KIMI_ASSET}"

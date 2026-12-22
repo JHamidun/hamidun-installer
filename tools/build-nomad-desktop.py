@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-build-nomad-desktop.py — build the signed Nomad Desktop v0.23.6 bundle for Hamidun Setup.
+build-nomad-desktop.py — build the signed Nomad Desktop v1.0.8 bundle for Hamidun Setup.
 
 Strictly READ-ONLY on the Nomad Clean and Nomad Overlay source directories.
 Produces:
@@ -212,8 +212,9 @@ def sign_exe(signtool: Path, exe: Path) -> None:
 
 
 def copy_overlay_package(src: Path, dst: Path) -> None:
+    skip = {"__pycache__", ".ruff_cache", ".pytest_cache", ".mypy_cache", ".DS_Store"}
     def _ignore(_dir, names):
-        return [n for n in names if n == "__pycache__" or n.endswith(".pyc")]
+        return [n for n in names if n in skip or n.endswith(".pyc")]
     shutil.copytree(src, dst, ignore=_ignore)
 
 

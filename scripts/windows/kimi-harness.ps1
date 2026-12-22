@@ -6,7 +6,7 @@
 #    можно переопределить. Путь с не-ASCII или «%» в .cmd буквально не пишется (cmd читает .cmd в кодовой странице
 #    консоли) — там команда находит рантайм от собственного расположения (%~dp0), это тот же разрешённый профиль.
 #    config.json хранит API-ключ человека: существующий НЕ перезаписывается (и при починке тоже).
-# 2. Официальный Kimi Code CLI 2.8.1 (MoonshotAI/kimi-code, один файл kimi.exe, Node не нужен) → <профиль>\.local\bin.
+# 2. Официальный Kimi Code CLI 2.10.2 (MoonshotAI/kimi-code, один файл kimi.exe, Node не нужен) → <профиль>\.local\bin.
 #    Архив kimi-code-win32-x64.zip берётся из докачанного или вшитого набора (HM_REMOTE_CACHE или HM_VENDOR, папка
 #    kimi-bundle), иначе — с релиза GitHub. В обоих случаях SHA-256 архива сверяется с закреплённым значением ДО
 #    распаковки, а SHA-256 самого kimi.exe — с контрольной суммой из официального manifest.json релиза ПОСЛЕ неё
@@ -45,14 +45,14 @@ $DRY = [bool]$env:HM_DRY_RUN
 $REPAIR = ($env:HM_REPAIR -eq '1') -or ((',' + [string]$env:HM_REPAIR + ',') -match ',kimi-harness,')
 
 $KimiModel     = 'kimi-k3.1-pro'
-$kimiVer       = '2.8.1'
+$kimiVer       = '2.10.2'
 $kimiAsset     = 'kimi-code-win32-x64.zip'
 $kimiUrl       = "https://github.com/MoonshotAI/kimi-code/releases/download/%40moonshot-ai/kimi-code%40$kimiVer/$kimiAsset"
-# kimi-code-win32-x64.zip.sha256 релиза @moonshot-ai/kimi-code@2.8.1 (57 235 926 байт).
-$kimiSha256    = '0e5833201b9d3885e95bfbf44b1d1391b87f65ddec4016ebff056aa0b8efd95e'
-# manifest.json того же релиза: platforms.win32-x64.checksum — сам kimi.exe (163 003 680 байт).
-$kimiExeSha256 = '730057d60c1b0b1b1003a6aa92aea6503ac30431328476750050bc66a018343a'
-$kimiExeBytes  = 163003680
+# kimi-code-win32-x64.zip.sha256 релиза @moonshot-ai/kimi-code@2.10.2 (57 717 792 байта).
+$kimiSha256    = 'e61c8c15346c1fb654c1502c733c0ff961e0b0e0855468a374bb8803a57a5037'
+# manifest.json того же релиза: platforms.win32-x64.checksum — сам kimi.exe (165 095 712 байт).
+$kimiExeSha256 = '7eb464dc28dfa178044afcbb15574d11869513b8708974d62487c7c29cbad828'
+$kimiExeBytes  = 165095712
 
 $userHome = Get-HmProfileRoot
 if (-not $userHome) { $userHome = $env:USERPROFILE }

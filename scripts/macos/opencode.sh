@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# OpenCode CLI 2.4.3 (anomalyco/opencode, один файл opencode, Node не нужен) — macOS (зеркало scripts/windows/opencode.ps1)
+# OpenCode CLI 2.6.6 (anomalyco/opencode, один файл opencode, Node не нужен) — macOS (зеркало scripts/windows/opencode.ps1)
 # 1. Уже есть opencode и починка (HM_REPAIR) не запрошена — пропуск, exit 120 (настройки при этом досоздаются).
 # 2. Архив opencode-darwin-<arm64|x64>.zip берётся из докачанного или вшитого набора (HM_REMOTE_CACHE или HM_VENDOR,
-#    папка opencode-bundle), иначе — с релиза GitHub v2.4.3. В ОБОИХ случаях SHA-256 архива сверяется с закреплённым
+#    папка opencode-bundle), иначе — с релиза GitHub v2.6.6. В ОБОИХ случаях SHA-256 архива сверяется с закреплённым
 #    значением из официального SHA256SUMS релиза ДО распаковки (fail-closed: не совпал — ничего не распаковано,
 #    exit 1), а SHA-256 самого файла opencode — после распаковки и ДО переноса на место. Версия и хэш закреплены,
 #    поэтому Homebrew здесь не участвует.
@@ -37,15 +37,15 @@ if [ -n "$TEST" ]; then
   export TMPDIR="$sb_s"
 fi
 
-OC_VER="2.4.3"
-# SHA256SUMS релиза v2.4.3 (архив) и сам файл opencode из этого архива (вычислено по архиву, сверенному с SHA256SUMS).
+OC_VER="2.6.6"
+# SHA256SUMS релиза v2.6.6 (архив) и сам файл opencode из этого архива (вычислено по архиву, сверенному с SHA256SUMS).
 case "$(arch_tag)" in
   arm64) OC_ARCH="arm64"
-         OC_SHA256="81a7abcf4587e2d48ff814206a41ae9ff3937efec155eb4e74d4ba034e678233"
-         OC_BIN_SHA256="2e6df47d81d3e5783a4d559ae9d502efe6f62c0a29a9497daa931106366c10f8" ;;
+         OC_SHA256="bb743972e90a818371c432e7076646b7fb2872b94c8b3ebd31717de4c636253d"
+         OC_BIN_SHA256="6cf372013e95085a93ebfad70addd126c32fa7c4792d3c933021fb38f158756f" ;;
   *)     OC_ARCH="x64"
-         OC_SHA256="59b31589021b96f6817e04c6e4d0ca5ee929233a39e11aec35f1fb89b8277aac"
-         OC_BIN_SHA256="524fac8caf2b0c5c07c80b865e48bbfa9c64fd34e5ad085fe6b76d86de348d63" ;;
+         OC_SHA256="2a428599e550cfd22b70a761c16d06b83f3e77f60ff6e136457e9bff33131caa"
+         OC_BIN_SHA256="692324ea871740db7ab504ee822595bcafe7fa9ded59fd257059148adcc0f360" ;;
 esac
 OC_ASSET="opencode-darwin-${OC_ARCH}.zip"
 URL="https://github.com/anomalyco/opencode/releases/download/v${OC_VER}/${OC_ASSET}"

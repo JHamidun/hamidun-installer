@@ -500,7 +500,7 @@ if [ -z "$DRY" ]; then
   fi
 fi
 
-# === Nomad Clean v0.23.6 (macOS: изолированное ядро + веб-панель + 19 РФ MCP + 152-ФЗ) ===
+# === Nomad Clean v1.0.8 (macOS: изолированное ядро + веб-панель + 19 РФ MCP + 152-ФЗ) ===
 # Если в HM_VENDOR лежит nomad-darwin (core + package + nomad-darwin.sha256), ставим в
 # "$HOME/Library/Application Support/Nomad" без какого-либо касания ~/.hermes.
 DARWIN_SRC="${HM_NOMAD_DARWIN:-}"
@@ -508,7 +508,7 @@ if [ -z "$DARWIN_SRC" ] && [ -n "${HM_VENDOR:-}" ] && [ -d "$HM_VENDOR/nomad-dar
   DARWIN_SRC="$HM_VENDOR/nomad-darwin"
 fi
 if [ -n "$DARWIN_SRC" ] && [ -f "$DARWIN_SRC/core/pyproject.toml" ] && [ -f "$DARWIN_SRC/package/distribution.yaml" ]; then
-  NOMAD_VER="0.23.6"
+  NOMAD_VER="1.0.8"
   PY_SERIES="3.14"
   NOMAD_ROOT="$HOME/Library/Application Support/Nomad"
   CORE_DIR="$NOMAD_ROOT/core"

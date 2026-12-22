@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # OpenAI Codex CLI — macOS
-# Версия приколота (@openai/codex@0.172.0 = src/versions.json → runtimes.codexCli): «@latest» менял бы состав
+# Версия приколота (@openai/codex@0.179.0 = src/versions.json → runtimes.codexCli): «@latest» менял бы состав
 # установки от прогона к прогону. Ставится в пользовательский npm-префикс ~/.local (без sudo); успех — только
 # когда бинарь $NPM_PREFIX/bin/codex реально появился. Каталог $NPM_PREFIX/bin (= ~/.local/bin) прописывается
 # в PATH новых терминалов (~/.zprofile и ~/.zshrc, одной строкой с меткой — повтор её не дублирует). Карта
@@ -15,7 +15,7 @@ DRY="${HM_DRY_RUN:-}"
 REPAIR=""
 case ",${HM_REPAIR:-}," in *,1,*|*,codex,*) REPAIR=1 ;; esac
 
-CODEX_PKG="@openai/codex@0.172.0"
+CODEX_PKG="@openai/codex@0.179.0"
 NPM_PREFIX="$HOME/.local"
 CODEX_BIN="$NPM_PREFIX/bin/codex"
 

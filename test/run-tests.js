@@ -6746,6 +6746,7 @@ if (powershellAvailable()) {
       ['scripts', 'vendor\\apps', 'temp', 'home', 'la\\Programs\\Microsoft VS Code\\bin']
         .forEach((d) => fs.mkdirSync(sb(d), { recursive: true }));
       fs.copyFileSync(path.join(ROOT, 'scripts', 'windows', 'vscode.ps1'), sb('scripts\\vscode.ps1'));
+      fs.copyFileSync(path.join(ROOT, 'scripts', 'windows', '_linksafe.ps1'), sb('scripts\\_linksafe.ps1'));
       // Стабы примитивов: целостность ОК; де-элевация «отработала»; расширения «уже на месте».
       fs.writeFileSync(sb('scripts\\_verify.ps1'),
         '﻿function Confirm-HmArtifact { param($p) }\r\nfunction Test-HmArtifact { param($p) $true }\r\n');
@@ -6790,6 +6791,7 @@ if (powershellAvailable()) {
       const sb = (p) => path.join(base, p);
       ['scripts', 'vendor\\apps', 'temp', 'home', 'la', 'appdata'].forEach((d) => fs.mkdirSync(sb(d), { recursive: true }));
       fs.copyFileSync(path.join(ROOT, 'scripts', 'windows', 'extension.ps1'), sb('scripts\\extension.ps1'));
+      fs.copyFileSync(path.join(ROOT, 'scripts', 'windows', '_linksafe.ps1'), sb('scripts\\_linksafe.ps1'));
       fs.writeFileSync(sb('scripts\\_verify.ps1'),
         '﻿function Confirm-HmArtifact { param($p) }\r\nfunction Test-HmArtifact { param($p) $true }\r\n');
       fs.writeFileSync(sb('scripts\\_deelev.ps1'),
@@ -10145,6 +10147,33 @@ ok('config.json в репозитории без сборочных маркер
     assert(typeof rc.checkRegistry === 'function', 'сверка реестра с components.json экспортируется');
   });
 
+  // 22.12.2026 гейт приватности дважды подряд остановил исправный релиз: на имени штатного файла
+  // продукта и на голом префиксе ключа из примеров. Держим обе стороны: законное не ловится,
+  // настоящее ловится. Ключи собираем на лету — цельный образец здесь поймал бы сканер секретов.
+  ok('release-check приватность: ключ ловится по телу, а не по префиксу; личный путь — в трёх записях и в UTF-16', () => {
+    const rc = require(path.join(ROOT, 'tools', 'release-check.js'));
+    const needles = rc.homeNeedles('C:\\Users\\ivanov');
+    const hit = (s, enc) => rc.privacyHit(Buffer.from(s, enc || 'utf8'), needles);
+    for (const legit of ['~/.claude/.credentials.master.env', 'Bearer sk-proj-...', 'API_KEY = "sk-proj-abc123..."',
+      "'sk-proj-[A-Za-z0-9_-]{40,}'", 'sk-ant-api03-xxxx', 'C:\\Users\\<имя>\\.claude', '/Users/you/project',
+      '-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----']) {
+      assert(hit(legit) === '', 'законное содержимое пака не блокирует релиз: ' + legit);
+    }
+    const body = 'aB3_'.repeat(12);
+    const pem = '-----BEGIN OPENSSH PRIVATE ' + 'KEY-----';
+    assert(hit('k=sk-proj-' + body) === 'ключ OpenAI', 'настоящий по форме ключ OpenAI ловится');
+    assert(hit('k=sk-ant-api03-' + body) === 'ключ Anthropic', 'настоящий по форме ключ Anthropic ловится');
+    assert(hit(pem + '\n' + 'b3Bl'.repeat(16)) === 'приватный ключ', 'приватный ключ с телом ловится');
+    assert(hit(JSON.stringify(pem + '\n' + 'b3Bl'.repeat(16))) === 'приватный ключ', 'приватный ключ внутри JSON ловится');
+    for (const p of ['C:\\Users\\ivanov\\x', '/Users/ivanov/x', JSON.stringify('C:\\Users\\ivanov\\x')]) {
+      assert(hit(p) === 'личный путь', 'личный путь ловится в этой записи: ' + p);
+    }
+    assert(hit('C:\\Users\\ivanov\\x', 'utf16le') === 'личный путь', 'личный путь в UTF-16 ловится');
+    assert(rc.homeNeedles('/root').length === 0, 'одно звено («/root») — слишком общая игла');
+    const src = fs.readFileSync(path.join(ROOT, 'tools', 'release-check.js'), 'utf8');
+    assert(!rc.homeNeedles(os.homedir()).some((nd) => src.includes(nd)), 'домашний каталог владельца в публичный исходник не вписан');
+  });
+
   // Проба зеркал обязана ОТЛИЧАТЬ «сервер не ответил» от «сервер ответил отказом».
   //
   // До 31.08 проба была одна, без повтора: восемь штук разом к двум хостам с
@@ -12328,6 +12357,7 @@ ok('config.json в репозитории без сборочных маркер
       const sb = (p) => path.join(base, p);
       ['scripts', 'vendor\\apps', 'temp', 'home', 'la\\Programs\\Microsoft VS Code\\bin'].forEach((d) => fs.mkdirSync(sb(d), { recursive: true }));
       fs.copyFileSync(VSCODE, sb('scripts\\vscode.ps1'));
+      fs.copyFileSync(path.join(ROOT, 'scripts', 'windows', '_linksafe.ps1'), sb('scripts\\_linksafe.ps1'));
       fs.writeFileSync(sb('scripts\\_verify.ps1'), '﻿function Confirm-HmArtifact { param($p) }\r\nfunction Test-HmArtifact { param($p) $true }\r\n');
       fs.writeFileSync(sb('scripts\\_deelev.ps1'), fs.readFileSync(DEELEV, 'utf8') + STUB, 'utf8');
       const kind = editor || 'default';
@@ -12936,6 +12966,7 @@ ok('config.json в репозитории без сборочных маркер
       const sb = (p) => path.join(base, p);
       ['scripts', 'vendor\\apps', 'temp', 'home', 'appdata', 'la\\Programs\\cursor\\resources\\app\\bin'].forEach((d) => fs.mkdirSync(sb(d), { recursive: true }));
       fs.copyFileSync(path.join(ROOT, 'scripts', 'windows', 'extension.ps1'), sb('scripts\\extension.ps1'));
+      fs.copyFileSync(path.join(ROOT, 'scripts', 'windows', '_linksafe.ps1'), sb('scripts\\_linksafe.ps1'));
       fs.writeFileSync(sb('scripts\\_verify.ps1'), 'function Confirm-HmArtifact { param($p) }\r\nfunction Test-HmArtifact { param($p) $true }\r\n');
       fs.writeFileSync(sb('scripts\\_deelev.ps1'), fs.readFileSync(DEELEV, 'utf8') + STUB, 'utf8');
       fs.writeFileSync(sb('la\\Programs\\cursor\\resources\\app\\bin\\cursor.cmd'), '@echo off\r\n');
@@ -38912,18 +38943,18 @@ function Get-HmTouchupFilesOld {
     assert(/function runUninstallAll\(\)/.test(app), 'A27: обработчик runUninstallAll в app.js');
   });
 
-  ok('u15/Nomad Desktop v0.23.6 + A11 + nomad-desktop/nomad-darwin + publish-dist: nomadnet-auto, Certum EV, S3 extra_keys', () => {
+  ok('u15/Nomad Desktop v1.0.8 + A11 + nomad-desktop/nomad-darwin + publish-dist: nomadnet-auto, Certum EV, S3 extra_keys', () => {
     const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
     assert.strictEqual(cfg.nomad.cloud.defaultModel, 'nomadnet-auto', 'config.json: defaultModel = nomadnet-auto');
     const nkSrc = fs.readFileSync(path.join(ROOT, 'src', 'nomad-key.js'), 'utf8');
     assert(/cloud\.defaultModel \|\| 'nomadnet-auto'/.test(nkSrc), 'nomad-key.js: fallback = nomadnet-auto');
     const vers = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'versions.json'), 'utf8'));
-    assert.strictEqual(vers.nomad.version, '0.23.6', 'versions.json: nomad = 0.23.6');
+    assert.strictEqual(vers.nomad.version, '1.0.8', 'versions.json: nomad = 1.0.8');
     assert.strictEqual(vers.nomad.desktopApp, true, 'versions.json: nomad.desktopApp = true');
     const nPs = fs.readFileSync(path.join(ROOT, 'scripts', 'windows', 'nomad.ps1'), 'utf8');
     const nSh = fs.readFileSync(path.join(ROOT, 'scripts', 'macos', 'nomad.sh'), 'utf8');
     assert(/HM_NOMAD_DESKTOP/.test(nPs) && /Zhemal Khamidun/.test(nPs), 'nomad.ps1 ставит Nomad Desktop с проверкой подписи Certum EV');
-    assert(/HM_NOMAD_DARWIN/.test(nSh) && /nomad-darwin/.test(nSh), 'nomad.sh ставит Nomad Clean v0.23.6 из nomad-darwin');
+    assert(/HM_NOMAD_DARWIN/.test(nSh) && /nomad-darwin/.test(nSh), 'nomad.sh ставит Nomad Clean v1.0.8 из nomad-darwin');
     const pubV = fs.readFileSync(path.join(ROOT, 'tools', 'publish-vendor.py'), 'utf8');
     assert(/\("nomad-desktop", "nomad-desktop", False\)/.test(pubV) && /\("nomad-darwin", "nomad-darwin", False\)/.test(pubV), 'publish-vendor.py включает nomad-desktop и nomad-darwin');
     const pushC = fs.readFileSync(path.join(ROOT, 'tools', 'push-component.py'), 'utf8');

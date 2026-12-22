@@ -1,5 +1,5 @@
 ﻿# OpenAI Codex CLI Harness — Windows
-# Версия приколота (@openai/codex@0.172.0 = src/versions.json → runtimes.codexCli): «@latest» менял бы
+# Версия приколота (@openai/codex@0.179.0 = src/versions.json → runtimes.codexCli): «@latest» менял бы
 # состав установки от прогона к прогону. Под администратором npm идёт де-элевированно, от имени
 # пользователя (Invoke-HmAsShellUser), и строго через npm.cmd: npm.ps1, переданный в CreateProcess,
 # открылся бы в редакторе вместо запуска.
@@ -27,7 +27,7 @@ function Update-Path {
 Update-Path
 $DRY = [bool]$env:HM_DRY_RUN
 $REPAIR = ($env:HM_REPAIR -eq '1') -or ((',' + [string]$env:HM_REPAIR + ',') -match ',codex,')
-$CodexPkg = '@openai/codex@0.172.0'
+$CodexPkg = '@openai/codex@0.179.0'
 
 $userHome = Get-HmProfileRoot
 if (-not $userHome) { $userHome = $env:USERPROFILE }

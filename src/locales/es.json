@@ -74,9 +74,9 @@
     "deepseek_name": "Harness DeepSeek",
     "deepseek_desc": "Harness de código DeepSeek R1 / V3 con alternador de modo de razonamiento (reasoning_content)",
     "kimi_name": "Kimi Code",
-    "kimi_desc": "Ejecuta Kimi Code 2.8.1 con kimi o usa kimi-code con kimi-k3.1-pro y tu clave de Moonshot.",
+    "kimi_desc": "Ejecuta Kimi Code 2.10.2 con kimi o usa kimi-code con kimi-k3.1-pro y tu clave de Moonshot.",
     "hermes_name": "Hermes Agent",
-    "hermes_desc": "Hermes 0.23.5 convive con Nomad y usa Python 3.14 mediante uv. Incluye habilidades de nivel A y B.",
+    "hermes_desc": "Hermes 1.0.8 convive con Nomad y usa Python 3.14 mediante uv. Incluye habilidades de nivel A y B.",
     "hermes_preserved_tooltip": "Se conserva la instalación existente en el host",
     "openclaw_name": "OpenClaw",
     "openclaw_desc": "Pasarela local de Node.js con habilidades adaptadas de Hermes.",
@@ -451,13 +451,13 @@
     },
     "kimi-harness": {
       "name": "Kimi Code",
-      "desc": "Ejecuta Kimi Code 2.8.1 con kimi o usa kimi-code con kimi-k3.1-pro y tu clave de Moonshot.",
+      "desc": "Ejecuta Kimi Code 2.10.2 con kimi o usa kimi-code con kimi-k3.1-pro y tu clave de Moonshot.",
       "brief": "Programa con Kimi en la terminal",
       "why": "Analiza archivos y cambios del proyecto."
     },
     "hermes": {
       "name": "Hermes Agent",
-      "desc": "Hermes 0.23.5 convive con Nomad y usa Python 3.14 mediante uv. Incluye habilidades de nivel A y B.",
+      "desc": "Hermes 1.0.8 convive con Nomad y usa Python 3.14 mediante uv. Incluye habilidades de nivel A y B.",
       "brief": "Agente autónomo con habilidades incluidas",
       "why": "Automatiza tareas en un perfil de Hermes independiente.",
       "sizeNote": "Incluido o disponible mediante descarga rápida desde S3"
@@ -471,10 +471,10 @@
     },
     "nomad": {
       "name": "Nomad Desktop — Agente de IA Nativo (App + 19 MCP)",
-      "desc": "Aplicación nativa Nomad Desktop v0.23.6 (Windows: Nomad.exe firmado con Certum EV con accesos directos; macOS: Nomad Clean v0.23.6 con panel web en 127.0.0.1:9120). Interfaz clara, Cron Inbox, emparejamiento QR, 19 conectores y aislamiento total de Hermes. Se descarga desde S3 al instalar; Python 3.14 aislado con uv.",
-      "brief": "App nativa Nomad Desktop v0.23.6 · aislada de Hermes · opcional",
-      "why": "Aplicación de escritorio nativa Nomad v0.23.6 en su propia carpeta (%LOCALAPPDATA%\\Programs\\Nomad), sin conflictos con Hermes.",
-      "sizeNote": "Nomad Desktop v0.23.6 se descarga desde S3 al instalar (+ Python 3.14 aislado con uv)"
+      "desc": "Aplicación nativa Nomad Desktop v1.0.8 (Windows: Nomad.exe firmado con Certum EV con accesos directos; macOS: Nomad Clean v1.0.8 con panel web en 127.0.0.1:9120). Interfaz clara, Cron Inbox, emparejamiento QR, 19 conectores y aislamiento total de Hermes. Se descarga desde S3 al instalar; Python 3.14 aislado con uv.",
+      "brief": "App nativa Nomad Desktop v1.0.8 · aislada de Hermes · opcional",
+      "why": "Aplicación de escritorio nativa Nomad v1.0.8 en su propia carpeta (%LOCALAPPDATA%\\Programs\\Nomad), sin conflictos con Hermes.",
+      "sizeNote": "Nomad Desktop v1.0.8 se descarga desde S3 al instalar (+ Python 3.14 aislado con uv)"
     },
     "uv": {
       "name": "uv — Gestor Python Ultrarrápido",

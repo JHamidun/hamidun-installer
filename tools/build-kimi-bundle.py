@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Build vendor/kimi-bundle: the official Kimi Code CLI 2.8.1 standalone binaries for offline / S3 delivery.
+"""Build vendor/kimi-bundle: the official Kimi Code CLI 2.10.2 standalone binaries for offline / S3 delivery.
 
 Fetches ``kimi-code-win32-x64.zip``, ``kimi-code-darwin-arm64.tar.gz`` and ``kimi-code-darwin-x64.tar.gz`` from the
-``MoonshotAI/kimi-code`` release ``@moonshot-ai/kimi-code@2.8.1``, verifies each archive against its official
+``MoonshotAI/kimi-code`` release ``@moonshot-ai/kimi-code@2.10.2``, verifies each archive against its official
 ``<asset>.sha256`` AND against the SHA-256 pinned below (the same values scripts/windows/kimi-harness.ps1 and
 scripts/macos/kimi-harness.sh verify at install time), checks the binary inside against the checksum published in the
 release ``manifest.json``, then writes ``bundle-manifest.json`` and a bundle-level ``SHA256SUMS``.
@@ -31,7 +31,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION = "2.8.1"
+VERSION = "2.10.2"
 REPO = "MoonshotAI/kimi-code"
 TAG = "@moonshot-ai/kimi-code@" + VERSION
 BASE_URL = "https://github.com/%s/releases/download/%%40moonshot-ai/kimi-code%%40%s" % (REPO, VERSION)
@@ -41,14 +41,14 @@ COMPONENT = "kimi"
 #              binary sha256 from the release manifest.json, binary bytes)
 ASSETS = {
     "win32-x64": ("kimi-code-win32-x64.zip",
-                  "0e5833201b9d3885e95bfbf44b1d1391b87f65ddec4016ebff056aa0b8efd95e", 57235926,
-                  "kimi.exe", "730057d60c1b0b1b1003a6aa92aea6503ac30431328476750050bc66a018343a", 163003680),
+                  "e61c8c15346c1fb654c1502c733c0ff961e0b0e0855468a374bb8803a57a5037", 57717792,
+                  "kimi.exe", "7eb464dc28dfa178044afcbb15574d11869513b8708974d62487c7c29cbad828", 165095712),
     "darwin-arm64": ("kimi-code-darwin-arm64.tar.gz",
-                     "39582deb22cb9c5a2127b3cfea28816b0f928b3b8e5506cc3c7db8bbcebfae63", 61367668,
-                     "kimi", "3615f959e5fa46df1a46cedbe2be8628809a2977ca2c5ce1c0115fe40585e768", 191589952),
+                     "4dd93fc378c358e1f166b3b81e364999255fd48bb3ece71b584b81b06e562221", 61889359,
+                     "kimi", "a4943f39c3502e64d07c891dfe975d1123755b7c3ca8919d62ed84744b2fe177", 193737264),
     "darwin-x64": ("kimi-code-darwin-x64.tar.gz",
-                   "96a171e93d224481f5b7f86d8fb6c78b51f035530518cd0046e64cca322f987a", 62620835,
-                   "kimi", "55b94927809f59bf3daae96f849b899141445d816230710e7006ebbc42eb3bdd", 193940032),
+                   "2d4adf96e199a3f8c685228733fb7c9569f95fc3a953f8da50a89e9cc1aa4c59", 63129998,
+                   "kimi", "be052422dca746bc7547906d00a5b7cd914a3f771c29b3c274f37e092459c9b1", 196074800),
 }
 REPO_ROOT = Path(__file__).resolve().parent.parent
 

@@ -186,14 +186,14 @@
       "artifacts": [],
       "script": "scripts/macos/openclaw.sh",
       "why": "Офлайн-бандл openclaw-bundle (remote S3) содержит npm-cache.tar сразу под win32-x64, darwin-arm64 и darwin-x64 плюс адаптированные скиллы Hermes; npm выбирает нужные опциональные пакеты под текущую архитектуру.",
-      "risk": "Требует Node.js >=24.16.0 <25 или >=26.1.0; без офлайн-бандла ставит закреплённую версию openclaw@2026.11.12 из реестра npm с проверкой sha512."
+      "risk": "Требует Node.js >=24.16.0 <25 или >=26.1.0; без офлайн-бандла ставит закреплённую версию openclaw@2026.12.17 из реестра npm с проверкой sha512."
     },
     "opencode": {
       "kind": "resolvedAtInstall",
       "artifacts": [],
       "script": "scripts/macos/opencode.sh",
       "why": "Офлайн-бандл opencode-bundle (remote S3) содержит оба официальных архива opencode-darwin-arm64.zip и opencode-darwin-x64.zip с SHA256SUMS; скрипт выбирает архив по $(arch_tag).",
-      "risk": "Без офлайн-бандла скачивает закреплённый релиз anomalyco/opencode@v2.4.3 с GitHub Releases под $(arch_tag) с проверкой SHA-256."
+      "risk": "Без офлайн-бандла скачивает закреплённый релиз anomalyco/opencode@v2.6.6 с GitHub Releases под $(arch_tag) с проверкой SHA-256."
     },
     "codex": {
       "kind": "resolvedAtInstall",

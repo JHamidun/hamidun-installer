@@ -457,7 +457,7 @@ function New-HmNomadBuildCopy {
 Update-Path
 $DRY = [bool]$env:HM_DRY_RUN
 
-# === Nomad Desktop v0.23.6 (нативное Electron-приложение + ядро Nomad Clean + 19 РФ MCP + 152-ФЗ) ===
+# === Nomad Desktop v1.0.8 (нативное Electron-приложение + ядро Nomad Clean + 19 РФ MCP + 152-ФЗ) ===
 # Ставится в %LOCALAPPDATA%\Programs\Nomad с полной изоляцией от Hermes (%LOCALAPPDATA%\hermes, ~/.hermes).
 # Если в HM_VENDOR лежит nomad-desktop (подписанный Certum EV Nomad.exe + core + package), работает этот
 # основной путь; иначе управление уходит в прежнюю ветку nomad-src (совместимость со старыми фикстурами).
@@ -469,7 +469,7 @@ if ($desktopSrc -and
     (Test-Path -LiteralPath (Join-Path $desktopSrc 'core\pyproject.toml') -PathType Leaf) -and
     (Test-Path -LiteralPath (Join-Path $desktopSrc 'package\distribution.yaml') -PathType Leaf)) {
 
-    $NOMAD_DESKTOP_VER = '0.23.6'
+    $NOMAD_DESKTOP_VER = '1.0.8'
     $PY_SERIES = '3.14'
     $lad = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $env:USERPROFILE 'AppData\Local' }
     $nomadRoot = (Join-Path $lad 'Programs\Nomad').TrimEnd('\')

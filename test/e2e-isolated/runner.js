@@ -2833,13 +2833,13 @@ function getTier6Tests() {
     assert.equal(meta.description, 'Summarize notes');
     assert.match(fs.readFileSync(converted, 'utf8'), /\{baseDir\}\/references\/notes\.md/);
     assert.ok(!fs.existsSync(path.join(dst, 'research', 'obsidian')));
-    for (const p of platforms) dry(s, p, 'openclaw', '2026.11.12');
+    for (const p of platforms) dry(s, p, 'openclaw', '2026.12.17');
   });
 
   add('opencode.harness', 'Preview OpenCode, reject a corrupt archive and check ownership-gated removal', s => {
     const { uninstallTargets } = require('../../src/uninstall-targets');
     for (const p of platforms) {
-      dry(s, p, 'opencode', '2.4.3');
+      dry(s, p, 'opencode', '2.6.6');
       for (const asset of ['windows-x64', 'darwin-x64', 'darwin-arm64']) {
         write(path.join(s.paths.root, 'vendor', 'opencode-bundle', 'opencode-' + asset + '.zip'), 'invalid archive');
       }
@@ -2916,7 +2916,7 @@ function tier6WindowsCoexistence(s, src, bundle, skillSha) {
   const skill = 'skills/test/demo/SKILL.md';
   manifest.files[skill] = { sha256: require('crypto').createHash('sha256').update(fs.readFileSync(path.join(bundle, skill))).digest('hex') };
   Object.assign(manifest, { kind: 'hermes-bundle', schema: 1,
-    hermes: { version: '0.23.5', commit: 'a428f5344f777ccafe389c79d5b09384abef1437' },
+    hermes: { version: '1.0.8', commit: 'a6a705983d77be85fa50121eb5f7768f4f6c321d' },
     source: { archive: 'src.tgz' }, platforms: { win32: { complete: true, requirements: 'requirements.txt', wheels: [] } },
     skills: { items: [{ tier: 'A', path: 'test/demo', files: 1, sha256: skillSha }] } });
   write(manifestFile, JSON.stringify(manifest));
@@ -3016,7 +3016,7 @@ function tier6Coexistence(s) {
   for (const dir of ['any','arm64']) fs.mkdirSync(path.join(bundle,dir));
   write(path.join(bundle, 'requirements.txt'), '');
   const index = [
-    'hermes.version\t0.23.5','hermes.commit\ta428f5344f777ccafe389c79d5b09384abef1437',
+    'hermes.version\t1.0.8','hermes.commit\ta6a705983d77be85fa50121eb5f7768f4f6c321d',
     'source.archive\tsrc.tgz','platform.darwin-arm64.complete\t1','platform.darwin-arm64.requirements\trequirements.txt',
     'platform.darwin-arm64.wheelDirs\tany:arm64','skill\tA\ttest/demo\t' + sha('SKILL.md:' + sha(skill) + '\n')
   ].join('\n') + '\n';

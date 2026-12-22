@@ -1,4 +1,4 @@
-﻿# OpenClaw 2026.11.12 (openclaw/openclaw: CLI + Gateway, npm-пакет openclaw) + адаптированные скиллы Hermes — Windows
+﻿# OpenClaw 2026.12.17 (openclaw/openclaw: CLI + Gateway, npm-пакет openclaw) + адаптированные скиллы Hermes — Windows
 # 1. Уже есть openclaw (в npm-префиксе пользователя или в PATH) и починка (HM_REPAIR) не запрошена — сам пакет не
 #    трогаем (exit 120); недостающие скиллы и настройки при этом досоздаются.
 # 2. Нужен Node.js ">=24.16.0 <25 || >=26.1.0" (компонент Node.js LTS) — иначе понятная ошибка, exit 1.
@@ -8,7 +8,7 @@
 #    SHA-256 файла сверяется со списком SHA256SUMS (fail-closed: не совпал — exit 1), файл потоком копируется в
 #    рабочую папку пользователя <профиль>\.ai-driverpack\openclaw\c-<8 знаков> (npm пишет в кеш даже офлайн, а
 #    докачанный набор лежит в папке администратора), распаковывается системным tar.exe и ставится командой
-#    npm install -g openclaw@2026.11.12 --offline --cache <распакованный кеш>. До запуска npm архив самого пакета в
+#    npm install -g openclaw@2026.12.17 --offline --cache <распакованный кеш>. До запуска npm архив самого пакета в
 #    распакованном кеше сверяется с закреплённой здесь суммой sha512 из реестра npm. Под администратором и tar, и
 #    npm идут ДЕ-ЭЛЕВИРОВАННО, от имени пользователя (Invoke-HmAsShellUser); npm — строго через npm.cmd.
 #    Набор с кешем каталогом (npm-cache\, сборка с --cache-layout dir) тоже принимается: там каждый файл сверяется
@@ -20,7 +20,7 @@
 #    (список — <профиль>\.ai-driverpack\owned\openclaw-skills) и которые человек не менял.
 # 5. <профиль>\.openclaw\openclaw.json создаётся, только если его нет: Gateway слушает только этот компьютер
 #    (loopback). Существующий файл не читается и не правится.
-# 6. Итог — по диску: openclaw.cmd и openclaw (Git Bash) в npm-префиксе, версия пакета 2026.11.12, префикс в PATH
+# 6. Итог — по диску: openclaw.cmd и openclaw (Git Bash) в npm-префиксе, версия пакета 2026.12.17, префикс в PATH
 #    пользователя (cmd, PowerShell и Git Bash берут его оттуда).
 # Тест: HM_TEST_SANDBOX=1 — профиль берётся из USERPROFILE и только внутри HM_SANDBOX_DIR, PATH пользователя в реестре
 # не трогается, в сеть скрипт не ходит, скрипты установки пакетов не исполняются (npm всегда с --ignore-scripts — как
@@ -56,10 +56,10 @@ $DRY = [bool]$env:HM_DRY_RUN
 # не переставляет соседние.
 $REPAIR = ($env:HM_REPAIR -eq '1') -or ((',' + [string]$env:HM_REPAIR + ',') -match ',openclaw,')
 
-$clawVer = '2026.11.12'
+$clawVer = '2026.12.17'
 $clawPkg = "openclaw@$clawVer"
-# dist.integrity пакета openclaw@2026.11.12 в реестре npm (registry.npmjs.org) — архив openclaw-2026.11.12.tgz.
-$clawIntegrity = 'sha512-YI/DYLQ3t59tMQoWcePggR0X56QUu7odOQf1wj4uNUURjPqdMuUktnxr+E/JKD3zM9NVlgOZwXNubyzGqv+3Hg=='
+# dist.integrity пакета openclaw@2026.12.17 в реестре npm (registry.npmjs.org) — архив openclaw-2026.12.17.tgz.
+$clawIntegrity = 'sha512-UnEfFQuaYms7DV8h7JqOp11KeHwE+UB/4SQ9OhVjkpTs9ENOcRTYL5CMfA9urCJ8zCv7ymj174O63U52RzyXJg=='
 
 $userHome = Get-HmProfileRoot
 if (-not $userHome) { $userHome = $env:USERPROFILE }

@@ -3,7 +3,7 @@
 """build-hermes-bundle.py — детерминированный сборщик офлайн-бандла Hermes Agent (Hamidun Setup v3).
 
 ЗАЧЕМ. PyPI-пакет `hermes-agent` заморожен на 0.19.0 (июль 2026), а сам апстрим
-`NousResearch/hermes-agent` ушёл на v0.23.5 и сборку wheel/sdist ЗАПРЕЩАЕТ (setup.py: guard на
+`NousResearch/hermes-agent` ушёл на v1.0.8 и сборку wheel/sdist ЗАПРЕЩАЕТ (setup.py: guard на
 bdist_wheel/sdist; поддерживаемая форма — дерево исходников + editable-установка + install-stamp.json).
 Поэтому «поставить Hermes» = привезти дерево исходников закреплённого коммита, готовые колёса зависимостей
 под Python 3.14 и сам Python. Этот скрипт собирает всё это в один каталог, который потом раскладывают
@@ -76,11 +76,11 @@ import tomllib  # noqa: E402  (после проверки версии)
 # Значения для новой версии печатает сам скрипт при несовпадении (и флаг --print-pins).
 # ----------------------------------------------------------------------------------------------------------------------
 HERMES_REPO = "NousResearch/hermes-agent"
-HERMES_TAG = "v0.23.5"
-HERMES_VERSION = "0.23.5"
-HERMES_COMMIT_PREFIX = "a428f5344f77"
+HERMES_TAG = "v1.0.8"
+HERMES_VERSION = "1.0.8"
+HERMES_COMMIT_PREFIX = "a6a705983d77"
 # SHA-256 дерева ВСЕХ обычных файлов архива тега (рецепт tree_sha256 ниже) — от gzip не зависит.
-HERMES_TREE_SHA256 = "2c0b4beb453d13dde6747072034bc3709a5296ace4dbb83d4308cfcdf85bc1bb"
+HERMES_TREE_SHA256 = "2d912d346451d730330bc104d7caeca3fcc57b39899bb2451f635b567b75186a"
 # Каталоги апстрима, которые не едут к ученику: тесты, эвалы, сайт документации, исходники настольного приложения.
 STRIP_PREFIXES = ("tests/", "evals/", "website/", "apps/desktop/")
 # Кто отвечает за обновление этого дерева (install-stamp.json → distribution): `hermes update` в дереве без .git
@@ -96,7 +96,7 @@ UPSTREAM_EXTRAS = ("all", "anthropic", "edge-tts")
 # «последняя на день сборки» сделала бы бандл невоспроизводимым.
 EXTRA_REQUIREMENTS = ("google-genai==3.6.1", "tenacity==9.1.4")
 
-TIER_A_EXPECTED = 44
+TIER_A_EXPECTED = 43
 # Tier B — 18 навыков из optional-skills/ апстрима. Критерии отбора: работает на Windows, macOS и Linux
 # (platforms: [linux, macos, windows]), не требует редкого стороннего CLI, полезен в ежедневной работе ученика.
 TIER_B = (

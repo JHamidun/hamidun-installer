@@ -1,5 +1,5 @@
-﻿# GitHub CLI (gh) 2.106.0 — Windows
-# Официальный архив gh_2.106.0_windows_amd64.zip скачивается в защищённую папку, его SHA-256 сверяется с
+﻿# GitHub CLI (gh) 2.108.0 — Windows
+# Официальный архив gh_2.108.0_windows_amd64.zip скачивается в защищённую папку, его SHA-256 сверяется с
 # закреплённым значением ДО распаковки (fail-closed: не совпал — ничего не распаковано, exit 1), gh.exe
 # ложится в ~/.local\bin через Expand-HmZipSafe (без хода по ссылкам, файл — переносом по имени).
 # Маркер ~/.ai-driverpack\owned\gh пишется, только когда gh.exe положил сам установщик: по нему
@@ -33,10 +33,10 @@ $DRY = [bool]$env:HM_DRY_RUN
 # не переставляет соседние.
 $REPAIR = ($env:HM_REPAIR -eq '1') -or ((',' + [string]$env:HM_REPAIR + ',') -match ',gh,')
 
-$ghVer    = '2.106.0'
+$ghVer    = '2.108.0'
 $ghAsset  = "gh_${ghVer}_windows_amd64.zip"
 $ghUrl    = "https://github.com/cli/cli/releases/download/v$ghVer/$ghAsset"
-$ghSha256 = 'd406f442ca0baa3d3e9c695e9cded1aa48e67dad3294b8947e5ab84f980b4844'
+$ghSha256 = 'fbf16c540c4c167fd0b55da15e52cd62ee47a36bdb54e3092583699eff301ef7'
 
 $userHome = Get-HmProfileRoot
 if (-not $userHome) { $userHome = $env:USERPROFILE }

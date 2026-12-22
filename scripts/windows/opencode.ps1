@@ -1,8 +1,8 @@
-﻿# OpenCode CLI 2.4.3 (anomalyco/opencode, один файл opencode.exe, Node не нужен) — Windows
+﻿# OpenCode CLI 2.6.6 (anomalyco/opencode, один файл opencode.exe, Node не нужен) — Windows
 # 1. Уже есть opencode (наш в <профиль>\.local\bin или любой в PATH) и починка (HM_REPAIR) не запрошена — пропуск,
 #    exit 120 (настройки при этом досоздаются, если их нет).
 # 2. Архив opencode-windows-x64.zip берётся из докачанного или вшитого набора (HM_REMOTE_CACHE или HM_VENDOR, папка
-#    opencode-bundle), иначе — с релиза GitHub v2.4.3. В ОБОИХ случаях SHA-256 архива сверяется с закреплённым
+#    opencode-bundle), иначе — с релиза GitHub v2.6.6. В ОБОИХ случаях SHA-256 архива сверяется с закреплённым
 #    значением из официального SHA256SUMS релиза ДО распаковки (fail-closed: не совпал — ничего не распаковано,
 #    exit 1), а SHA-256 самого opencode.exe — после распаковки и ДО переноса на место.
 # 3. opencode.exe (279 МБ) распаковывается потоком во временный файл рядом с целью и переносится по имени; каталог
@@ -44,14 +44,14 @@ $DRY = [bool]$env:HM_DRY_RUN
 # не переставляет соседние.
 $REPAIR = ($env:HM_REPAIR -eq '1') -or ((',' + [string]$env:HM_REPAIR + ',') -match ',opencode,')
 
-$ocVer       = '2.4.3'
+$ocVer       = '2.6.6'
 $ocAsset     = 'opencode-windows-x64.zip'
 $ocUrl       = "https://github.com/anomalyco/opencode/releases/download/v$ocVer/$ocAsset"
-# SHA256SUMS релиза v2.4.3 (132 301 057 байт).
-$ocSha256    = '4b78df40b66b70bb1f7c02690294d4a0467c38f4563b2f35309b402bc77ad92d'
-# Сам opencode.exe из этого архива (278 918 024 байта) — вычислено по архиву, сверенному с SHA256SUMS.
-$ocExeSha256 = 'fe1f4ea81aae4936aa0c0a8f83c921fe8284aedc50ab23e64c987e2c65b00f1a'
-$ocExeBytes  = 278918024
+# SHA256SUMS релиза v2.6.6 (131 844 363 байта).
+$ocSha256    = '27c459b7507a9d1c9177130113ddfc030dd2002a6377492a619eb0d8719bed02'
+# Сам opencode.exe из этого архива (273 736 584 байта) — вычислено по архиву, сверенному с SHA256SUMS.
+$ocExeSha256 = '0288c42bedd7c7694e382157f9cbb1b1ea98881b90247ba6c993eed02539cb9b'
+$ocExeBytes  = 273736584
 
 $userHome = Get-HmProfileRoot
 if (-not $userHome) { $userHome = $env:USERPROFILE }

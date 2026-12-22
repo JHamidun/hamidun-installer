@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# OpenClaw 2026.11.12 (openclaw/openclaw: CLI + Gateway, npm-пакет openclaw) + адаптированные скиллы Hermes — macOS
+# OpenClaw 2026.12.17 (openclaw/openclaw: CLI + Gateway, npm-пакет openclaw) + адаптированные скиллы Hermes — macOS
 # Зеркало scripts/windows/openclaw.ps1. CLI и Gateway работают на macOS 13.5+ (Apple Silicon и Intel); приложение
 # строки меню OpenClaw.app требует macOS 26.2 и этим скриптом не ставится.
 # 1. Уже есть openclaw и починка (HM_REPAIR) не запрошена — сам пакет не трогаем (exit 120); недостающие скиллы и
@@ -11,14 +11,14 @@
 #    SHA256SUMS (fail-closed: не совпал — exit 1), файл распаковывается во временный каталог (npm пишет в кеш даже
 #    офлайн, а набор лежит на образе только для чтения), архив самого пакета в распакованном кеше сверяется с
 #    закреплённой здесь суммой sha512 из реестра npm, и пакет ставится командой
-#    npm install -g --prefix ~/.local openclaw@2026.11.12 --offline --cache <распакованный кеш>. Набор с кешем
+#    npm install -g --prefix ~/.local openclaw@2026.12.17 --offline --cache <распакованный кеш>. Набор с кешем
 #    каталогом (npm-cache/, сборка с --cache-layout dir) тоже принимается: там каждый файл сверяется по SHA256SUMS.
 #    Набора нет или офлайн не вышло — онлайн-установка той же закреплённой версии из реестра npm; подмена набора —
 #    не «нет сети»: exit 1 без онлайн-попытки.
 # 4. Скиллы из набора (Hermes → формат OpenClaw) кладутся в ~/.openclaw/skills/<категория>/<имя> БЕЗ перезаписи:
 #    каталог скилла уже есть или скилл с таким именем уже лежит где-то в skills — оставляем как есть.
 # 5. ~/.openclaw/openclaw.json создаётся, только если его нет: Gateway слушает только этот компьютер (loopback).
-# 6. Итог — по диску: ~/.local/bin/openclaw, версия пакета 2026.11.12, ~/.local/bin в PATH новых терминалов.
+# 6. Итог — по диску: ~/.local/bin/openclaw, версия пакета 2026.12.17, ~/.local/bin в PATH новых терминалов.
 # Тест: HM_TEST_SANDBOX=1 — HOME обязан физически лежать внутри HM_SANDBOX_DIR, в сеть скрипт не ходит, скрипты
 # установки пакетов не исполняются (npm всегда с --ignore-scripts — как на сборочной машине). Только в песочнице:
 # HM_OPENCLAW_MOCK_NPM=1 заменяет npm заглушкой команды, HM_OPENCLAW_TEST_SKIP_NODE_GATE=1 пропускает проверку
@@ -50,10 +50,10 @@ fi
 MOCK=""
 if [ -n "$TEST" ] && [ "${HM_OPENCLAW_MOCK_NPM:-}" = "1" ]; then MOCK=1; fi
 
-CLAW_VER="2026.11.12"
+CLAW_VER="2026.12.17"
 CLAW_PKG="openclaw@$CLAW_VER"
-# dist.integrity пакета openclaw@2026.11.12 в реестре npm (registry.npmjs.org), без префикса «sha512-».
-CLAW_SHA512_B64="YI/DYLQ3t59tMQoWcePggR0X56QUu7odOQf1wj4uNUURjPqdMuUktnxr+E/JKD3zM9NVlgOZwXNubyzGqv+3Hg=="
+# dist.integrity пакета openclaw@2026.12.17 в реестре npm (registry.npmjs.org), без префикса «sha512-».
+CLAW_SHA512_B64="UnEfFQuaYms7DV8h7JqOp11KeHwE+UB/4SQ9OhVjkpTs9ENOcRTYL5CMfA9urCJ8zCv7ymj174O63U52RzyXJg=="
 NPM_PREFIX="$HOME/.local"
 CLAW_BIN="$NPM_PREFIX/bin/openclaw"
 CLAW_PKG_JSON="$NPM_PREFIX/lib/node_modules/openclaw/package.json"

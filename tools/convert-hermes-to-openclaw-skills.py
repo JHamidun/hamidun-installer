@@ -52,8 +52,8 @@ from pathlib import Path
 from typing import Any
 
 CONVERTER_VERSION = "1.0.0"
-OPENCLAW_TARGET = "2026.11.12"
-HERMES_SOURCE = "0.23.5"
+OPENCLAW_TARGET = "2026.12.17"
+HERMES_SOURCE = "1.0.8"
 
 OS_MAP = {"macos": "darwin", "darwin": "darwin", "mac": "darwin", "osx": "darwin",
           "windows": "win32", "win32": "win32", "win": "win32", "linux": "linux"}
@@ -67,7 +67,7 @@ HERMES_ONLY_DENYLIST = frozenset({
     "inspecting-hermes-desktop-dom",
 })
 
-# Skills OpenClaw v2026.11.12 already ships (a same-named managed skill only produces override warnings).
+# Skills OpenClaw v2026.12.17 already ships (a same-named managed skill only produces override warnings).
 OPENCLAW_BUNDLED_COLLISIONS = frozenset({
     "1password", "apple-notes", "apple-reminders", "blogwatcher", "github",
     "himalaya", "mcporter", "node-inspect-debugger", "obsidian", "openhue",

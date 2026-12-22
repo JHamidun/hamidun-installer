@@ -145,16 +145,16 @@ const NO_BUNDLED_PAYLOAD = {
   // Числа в пометках — размер ТОГО, что качается (не след на диске), сверены с релизами:
   // gh_2.104.0_windows_amd64.zip, ripgrep-15.2.0-x86_64-pc-windows-msvc.zip (~2 МБ),
   // ffmpeg-9.0.2-essentials_build.zip (114 768 076 байт ≈ 110 МБ, GyanD/codexffmpeg).
-  codex: { note: 'ставится из npm во время установки (~25 МБ)', why: 'ставится через npm (@openai/codex@0.172.0)' },
+  codex: { note: 'ставится из npm во время установки (~25 МБ)', why: 'ставится через npm (@openai/codex@0.179.0)' },
   'deepseek-harness': { note: 'вшит в установщик (< 50 КБ)', why: 'лёгкий runtime из ai-driverpack/runtimes' },
   'kimi-harness': { note: 'офлайн-бандл Kimi Code докачивается с S3 при установке', why: 'remote-бандл vendor/kimi-bundle (размер — из remote-components.json)' },
-  hermes: { note: 'офлайн-бандл Hermes + 62 скилла докачивается с S3 при установке',
+  hermes: { note: 'офлайн-бандл Hermes + 61 скилл докачивается с S3 при установке',
     why: 'remote-бандл vendor/hermes-bundle (размер — из remote-components.json)' },
   openclaw: { note: 'офлайн-бандл OpenClaw + адаптированные скиллы докачивается с S3 при установке',
     why: 'remote-бандл vendor/openclaw-bundle (размер — из remote-components.json)' },
   opencode: { note: 'офлайн-бандл OpenCode CLI докачивается с S3 при установке',
     why: 'remote-бандл vendor/opencode-bundle (размер — из remote-components.json)' },
-  nomad: { note: 'Nomad Desktop v0.23.6 докачивается с S3 при установке (+ Python 3.14 и библиотеки через uv)',
+  nomad: { note: 'Nomad Desktop v1.0.8 докачивается с S3 при установке (+ Python 3.14 и библиотеки через uv)',
     why: 'remote-бандл vendor/nomad-desktop (win32) / vendor/nomad-darwin (darwin), размер — из remote-components.json' },
   'ai-memory': { note: 'вшит в установщик (< 100 КБ)', why: 'лёгкий 5-слойный рантайм + классификатор ai-decide из ai-driverpack/runtimes' },
   // Онлайн-компонент: роутер и хук вшиты (< 100 КБ), а модель ONNX int8 (118 308 126 байт + tokenizer.json
