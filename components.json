@@ -16,7 +16,7 @@
           "needsAdmin": false,
           "sizeBytes": {
             "win32": 75244576,
-            "darwin": 63387151
+            "darwin": 67474588
           },
           "driverCategory": "CORE"
         },
@@ -32,7 +32,7 @@
           "needsAdmin": false,
           "sizeBytes": {
             "win32": 33484800,
-            "darwin": 92775015
+            "darwin": 94392927
           },
           "driverCategory": "CORE"
         },
@@ -49,7 +49,7 @@
           "needsAdmin": false,
           "sizeBytes": {
             "win32": 261851472,
-            "darwin": 555685401
+            "darwin": 585346753
           },
           "driverCategory": "CORE"
         },
@@ -66,7 +66,7 @@
           "needsAdmin": false,
           "sizeBytes": {
             "win32": 179972144,
-            "darwin": 441615875
+            "darwin": 316584710
           },
           "driverCategory": "CORE"
         },
@@ -85,7 +85,7 @@
           "sizeNote": "это npm-кеш целиком; на диск встанет одна сборка — заметно меньше",
           "sizeBytes": {
             "win32": 179759656,
-            "darwin": 141774806
+            "darwin": 326237479
           },
           "driverCategory": "CORE"
         },
@@ -104,7 +104,7 @@
           "needsAdmin": false,
           "sizeBytes": {
             "win32": 184099795,
-            "darwin": 97969163
+            "darwin": 176032999
           },
           "driverCategory": "CORE"
         },
@@ -142,7 +142,7 @@
           "needsAdmin": false,
           "sizeBytes": {
             "win32": 324767041,
-            "darwin": 233358780
+            "darwin": 324767041
           },
           "driverCategory": "CORE"
         },
@@ -164,7 +164,7 @@
           },
           "sizeBytes": {
             "win32": 192210401,
-            "darwin": 797395819
+            "darwin": 831169881
           },
           "driverCategory": "CORE"
         }
@@ -429,7 +429,7 @@
           ],
           "sizeBytes": {
             "win32": 33370208,
-            "darwin": 20848713
+            "darwin": 17705571
           },
           "driverCategory": "UTILITY"
         },
@@ -625,7 +625,7 @@
           ],
           "sizeBytes": {
             "win32": 17215632,
-            "darwin": 21423161
+            "darwin": 15609035
           },
           "driverCategory": "EXTRAS"
         }
